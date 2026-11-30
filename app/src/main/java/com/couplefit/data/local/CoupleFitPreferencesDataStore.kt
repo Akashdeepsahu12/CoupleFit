@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.couplefit.domain.model.PLACEHOLDER_COUPLE_ID
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -44,11 +45,6 @@ class CoupleFitPreferencesDataStore @Inject constructor(
     private val firestore: FirebaseFirestore
 ) {
     companion object {
-        val KEY_DARK_THEME = booleanPreferencesKey("is_dark_theme")
-        val KEY_REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
-        val KEY_LIQUID_GLASS = booleanPreferencesKey("liquid_glass_enabled")
-        val KEY_BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
-
         // Per-Metric Sharing Toggles (Phase 3)
         val KEY_SHARE_STEPS = booleanPreferencesKey("share_steps")
         val KEY_SHARE_WORKOUTS = booleanPreferencesKey("share_workouts")
@@ -64,6 +60,8 @@ class CoupleFitPreferencesDataStore @Inject constructor(
 
         // Last remote sync timestamp (15-min throttle)
         val KEY_LAST_SYNC_TIMESTAMP = longPreferencesKey("last_sync_timestamp")
+        // Day (yyyy-MM-dd) of that last sync: the throttle only applies within the same day
+        val KEY_LAST_SYNC_DATE = stringPreferencesKey("last_sync_date")
 
         // Tracks whether LinkedConfirmationScreen was already completed/seen
         val KEY_LINKED_CONFIRMATION_SHOWN = booleanPreferencesKey("linked_confirmation_shown")
@@ -79,44 +77,9 @@ class CoupleFitPreferencesDataStore @Inject constructor(
         val KEY_SAMSUNG_HEALTH_BRIDGE_ENABLED = booleanPreferencesKey("samsung_health_bridge_enabled")
     }
 
-    val isLinkedConfirmationShown: Flow<Boolean> = context.coupleFitDataStore.data.map { preferences ->
-        preferences[KEY_LINKED_CONFIRMATION_SHOWN] ?: false
-    }
-
     suspend fun setLinkedConfirmationShown(shown: Boolean) {
         context.coupleFitDataStore.edit { preferences ->
             preferences[KEY_LINKED_CONFIRMATION_SHOWN] = shown
-        }
-    }
-
-    // App Preferences
-    val isDarkTheme: Flow<Boolean?> = context.coupleFitDataStore.data.map { preferences ->
-        preferences[KEY_DARK_THEME]
-    }
-
-    suspend fun setDarkTheme(enabled: Boolean) {
-        context.coupleFitDataStore.edit { preferences ->
-            preferences[KEY_DARK_THEME] = enabled
-        }
-    }
-
-    val isReduceMotion: Flow<Boolean> = context.coupleFitDataStore.data.map { preferences ->
-        preferences[KEY_REDUCE_MOTION] ?: false
-    }
-
-    suspend fun setReduceMotion(enabled: Boolean) {
-        context.coupleFitDataStore.edit { preferences ->
-            preferences[KEY_REDUCE_MOTION] = enabled
-        }
-    }
-
-    val isLiquidGlassEnabled: Flow<Boolean> = context.coupleFitDataStore.data.map { preferences ->
-        preferences[KEY_LIQUID_GLASS] ?: true
-    }
-
-    suspend fun setLiquidGlassEnabled(enabled: Boolean) {
-        context.coupleFitDataStore.edit { preferences ->
-            preferences[KEY_LIQUID_GLASS] = enabled
         }
     }
 
@@ -221,7 +184,7 @@ class CoupleFitPreferencesDataStore @Inject constructor(
             )
             firestore.collection("users").document(uid)
                 .set(payload, SetOptions.merge())
-            if (!coupleId.isNullOrBlank() && coupleId != "couple_1") {
+            if (!coupleId.isNullOrBlank() && coupleId != PLACEHOLDER_COUPLE_ID) {
                 firestore.collection("couples").document(coupleId)
                     .set(mapOf("memberSyncDiagnostics" to mapOf(uid to diagnostics)), SetOptions.merge())
             }
@@ -255,21 +218,18 @@ class CoupleFitPreferencesDataStore @Inject constructor(
         return context.coupleFitDataStore.data.map { it[KEY_LAST_SYNC_TIMESTAMP] ?: 0L }.first()
     }
 
-    suspend fun updateLastSyncTimestamp(timestamp: Long = System.currentTimeMillis()) {
+    suspend fun getLastSyncDate(): String? {
+        return context.coupleFitDataStore.data.map { it[KEY_LAST_SYNC_DATE] }.first()
+    }
+
+    suspend fun recordLastSync(timestamp: Long, dateStr: String) {
         context.coupleFitDataStore.edit { preferences ->
             preferences[KEY_LAST_SYNC_TIMESTAMP] = timestamp
+            preferences[KEY_LAST_SYNC_DATE] = dateStr
         }
     }
 
     // FCM Device Token Handling (Phase 4)
-    val fcmTokenFlow: Flow<String?> = context.coupleFitDataStore.data.map { preferences ->
-        preferences[KEY_FCM_TOKEN]
-    }
-
-    suspend fun getFcmToken(): String? {
-        return fcmTokenFlow.first()
-    }
-
     suspend fun saveFcmToken(token: String) {
         context.coupleFitDataStore.edit { preferences ->
             preferences[KEY_FCM_TOKEN] = token
@@ -298,13 +258,13 @@ class CoupleFitPreferencesDataStore @Inject constructor(
         it[KEY_PAIRED_DATE_TIMESTAMP] ?: 0L
     }
     val userBirthdayFlow: Flow<String> = context.coupleFitDataStore.data.map {
-        it[KEY_USER_BIRTHDAY] ?: "June 14"
+        it[KEY_USER_BIRTHDAY] ?: ""
     }
     val partnerBirthdayFlow: Flow<String> = context.coupleFitDataStore.data.map {
-        it[KEY_PARTNER_BIRTHDAY] ?: "September 28"
+        it[KEY_PARTNER_BIRTHDAY] ?: ""
     }
     val relationshipTypeFlow: Flow<String> = context.coupleFitDataStore.data.map {
-        it[KEY_RELATIONSHIP_TYPE] ?: "Fitness Partners & Life Comrades ❤️"
+        it[KEY_RELATIONSHIP_TYPE] ?: "Fitness Partners & Life Comrades"
     }
     val customProfilePhotoUriFlow: Flow<String?> = context.coupleFitDataStore.data.map {
         it[KEY_CUSTOM_PROFILE_PHOTO_URI]
@@ -313,7 +273,6 @@ class CoupleFitPreferencesDataStore @Inject constructor(
         it[KEY_SAMSUNG_HEALTH_BRIDGE_ENABLED] ?: false
     }
 
-    suspend fun getUserName(): String? = userNameFlow.first()
     suspend fun saveUserName(name: String) {
         context.coupleFitDataStore.edit { it[KEY_USER_NAME] = name }
     }
@@ -334,7 +293,6 @@ class CoupleFitPreferencesDataStore @Inject constructor(
         }
     }
 
-    suspend fun getPartnerName(): String? = partnerNameFlow.first()
     suspend fun savePartnerName(name: String) {
         context.coupleFitDataStore.edit { it[KEY_PARTNER_NAME] = name }
     }

@@ -1,8 +1,5 @@
 package com.couplefit.domain.repository
 
-import com.couplefit.data.local.HealthDailyAggregateEntity
-import kotlinx.coroutines.flow.Flow
-
 sealed class SyncResult {
     data class Success(val uploadedMetrics: Map<String, Any>) : SyncResult()
     object Throttled : SyncResult()
@@ -33,6 +30,10 @@ interface SyncRepository {
         dateStr: String
     ): SyncResult
 
-    fun getMyDailyAggregateFlow(dateStr: String): Flow<HealthDailyAggregateEntity?>
-    suspend fun getMyDailyAggregate(dateStr: String): HealthDailyAggregateEntity?
+    /**
+     * Removes [field] from every daily aggregate this user uploaded to couples/{coupleId}/daily,
+     * so a metric whose sharing was turned off is no longer visible to the partner for past days.
+     * Throws on failure.
+     */
+    suspend fun revokeSharedMetric(coupleId: String, myUid: String, field: String)
 }

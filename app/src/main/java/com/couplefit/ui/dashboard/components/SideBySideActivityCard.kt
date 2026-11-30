@@ -1,5 +1,6 @@
 package com.couplefit.ui.dashboard.components
 
+import com.couplefit.ui.glass.liquidGlassCard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -109,7 +110,7 @@ fun SideBySideActivityCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .iosGlass(shape = MaterialTheme.shapes.large),
+            .liquidGlassCard(shape = MaterialTheme.shapes.large),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         border = if (bothClosed) BorderStroke(1.5.dp, Brush.horizontalGradient(
@@ -149,10 +150,10 @@ fun SideBySideActivityCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "ACTIVITY GAUGES",
+                        text = "Activity gauges",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (bothClosed) CoupleFitIdentityTokens.SynchronyGold else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (bothClosed) VeriPalette.Lime else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     // Interactive Telemetry Status Pill (FLOW-03, Two-Material tactile control)
                     Box(
@@ -176,8 +177,8 @@ fun SideBySideActivityCard(
                             )
                     ) {
                         Text(
-                            text = if (isStale) "🟡 ${healthData.partnerLastUpdatedLabel} • Cached ℹ️"
-                            else "🟢 ${healthData.partnerLastUpdatedLabel} • Live ⚡",
+                            text = if (isStale) "${healthData.partnerLastUpdatedLabel} • Cached ℹ"
+                            else "${healthData.partnerLastUpdatedLabel} • Live",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -205,7 +206,7 @@ fun SideBySideActivityCard(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "💍 Couple Rings Closed Today! ✨",
+                                text = "Couple Rings Closed Today!",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.4.sp
@@ -260,7 +261,7 @@ fun SideBySideActivityCard(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "⏱️ ",
+                                text = "●",
                                 style = MaterialTheme.typography.labelSmall
                             )
                             NumberPopInText(
@@ -271,7 +272,7 @@ fun SideBySideActivityCard(
                                 reduceMotion = reduceMotion
                             )
                             Text(
-                                text = "  •  🔥 ",
+                                text = "  •  ",
                                 style = MaterialTheme.typography.labelSmall
                             )
                             NumberPopInText(
@@ -319,7 +320,7 @@ fun SideBySideActivityCard(
                                                 cheerTriggerCount++
                                                 showCheerCelebration = true
                                                 CoupleFitHaptics.performHeartbeat(context, haptic)
-                                                onSendCheer("Cheered your steps! 🔥❤️")
+                                                onSendCheer("Cheered your steps!")
                                             }
                                         }
                                     )
@@ -360,7 +361,7 @@ fun SideBySideActivityCard(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "⏱️ ",
+                                text = "●",
                                 style = MaterialTheme.typography.labelSmall
                             )
                             NumberPopInText(
@@ -371,7 +372,7 @@ fun SideBySideActivityCard(
                                 reduceMotion = reduceMotion
                             )
                             Text(
-                                text = "  •  🔥 ",
+                                text = "  •  ",
                                 style = MaterialTheme.typography.labelSmall
                             )
                             NumberPopInText(

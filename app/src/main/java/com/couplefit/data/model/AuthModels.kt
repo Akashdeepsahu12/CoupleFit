@@ -1,7 +1,5 @@
 package com.couplefit.data.model
 
-import java.util.Date
-
 /**
  * Authentication and Session Models
  */
@@ -37,4 +35,10 @@ sealed interface AuthFlowStep {
     data object EnterCode : AuthFlowStep
     data class LinkedConfirmation(val partnerId: String, val coupleId: String) : AuthFlowStep
     data object Dashboard : AuthFlowStep
+}
+
+/** One-shot pairing outcome drawn by the full-screen feedback overlay. */
+sealed interface PairingFeedback {
+    data class Success(val viaNfc: Boolean) : PairingFeedback
+    data class Failure(val message: String) : PairingFeedback
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.couplefit.data.local.CoupleFitPreferencesDataStore
 import com.couplefit.data.local.HealthDao
 import com.couplefit.data.remote.FirebaseAuthManager
+import com.couplefit.domain.model.PLACEHOLDER_PARTNER_ID
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -66,14 +67,8 @@ class HealthTrendsViewModel @Inject constructor(
     private fun observePartnerName() {
         viewModelScope.launch {
             preferencesDataStore.partnerNameFlow.collectLatest { name ->
-                val session = authManager.getCurrentSession()
-                val resolved = if (!name.isNullOrBlank() && name != "Partner") {
-                    name
-                } else if (session?.partnerId?.startsWith("RmkTP") == true || (session?.isLinked == true && session.partnerId != null && session.partnerId != "partner_1")) {
-                    "Akash"
-                } else {
-                    "Partner"
-                }
+                val resolved = name?.takeIf { it.isNotBlank() && it != com.couplefit.domain.model.PARTNER_FALLBACK_NAME }
+                    ?: com.couplefit.domain.model.PARTNER_FALLBACK_NAME
                 _uiState.value = _uiState.value.copy(
                     partnerName = resolved
                 )
@@ -84,7 +79,7 @@ class HealthTrendsViewModel @Inject constructor(
     private fun observeTelemetryAggregates() {
         viewModelScope.launch {
             authManager.observeUserSession().collectLatest { session ->
-                val partnerId = session?.partnerId ?: "partner_1"
+                val partnerId = session?.partnerId ?: PLACEHOLDER_PARTNER_ID
                 loadAllHorizons(partnerId)
             }
         }
@@ -162,7 +157,8 @@ class HealthTrendsViewModel @Inject constructor(
 
         val totalForSplit = combinedSteps
         val userSplitPercent = if (totalForSplit > 0L) {
-            ((userSteps.toDouble() / totalForSplit.toDouble()) * 100).toInt().coerceIn(1, 99)
+            // No 1..99 clamp: someone with 0 steps has a 0 % share, not "1 %".
+            ((userSteps.toDouble() / totalForSplit.toDouble()) * 100).toInt().coerceIn(0, 100)
         } else {
             50
         }
@@ -178,10 +174,9 @@ class HealthTrendsViewModel @Inject constructor(
         } else if (userSteps == 0L && partnerSteps == 0L) {
             100
         } else {
-            // One partner has walked, other has not yet
-            val larger = max(userSteps, partnerSteps).toDouble()
-            val penalty = ((larger / userGoal.toDouble()).coerceAtMost(1.0) * 50.0).toInt()
-            (100 - penalty).coerceIn(15, 95)
+            // Only one of you has moved: there is no shared rhythm yet. The old penalty formula
+            // reported up to 95 % here, which read as "in sync" with a partner at 0 steps.
+            0
         }
 
         return TimeHorizonData(

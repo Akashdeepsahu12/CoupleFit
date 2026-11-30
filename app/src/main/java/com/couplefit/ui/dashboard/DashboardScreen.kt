@@ -102,6 +102,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import com.couplefit.ui.veri.veriHaptic
 
 @OptIn(
     ExperimentalMaterialApi::class,
@@ -123,7 +124,10 @@ fun DashboardScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val healthData by healthConnectViewModel.dashboardState.collectAsState()
     val challengeState by challengeViewModel.uiState.collectAsState()
+    // Metric opened full screen from a Today card (null = closed).
+    var openMetric by remember { mutableStateOf<com.couplefit.ui.veri.VeriMetric?>(null) }
     var showStartChallengeDialog by remember { mutableStateOf(false) }
+    var showSyncSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(healthData.coupleId, healthData.partnerId) {
         challengeViewModel.observeChallenges(
@@ -218,11 +222,24 @@ fun DashboardScreen(
         }
     )
 
+    if (showSyncSheet) {
+        com.couplefit.ui.veri.VeriSyncSheet(
+            partnerName = healthData.partnerName,
+            reduceMotion = reduceMotion,
+            onSync = {
+                isExplicitRefresh = true
+                healthConnectViewModel.checkStatusAndFetchData(force = true)
+                syncTrigger++
+            },
+            onDismiss = { showSyncSheet = false }
+        )
+    }
+
     val todayFormatted = remember {
         try {
             LocalDate.now().format(
                 DateTimeFormatter.ofPattern("EEEE, MMMM d").withLocale(Locale.getDefault())
-            ).uppercase()
+            )
         } catch (e: Exception) {
             "TODAY"
         }
@@ -249,16 +266,14 @@ fun DashboardScreen(
                 ) {
                     Text(
                         text = todayFormatted,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = 0.8.sp,
                         maxLines = 1
                     )
 
                     // Settings Gear Icon (Emancipated Floating Glyph - TST-04)
                     IconButton(
-                        onClick = onOpenSettings,
+                        onClick = veriHaptic(onOpenSettings),
                         modifier = Modifier
                             .size(44.dp)
                             .semantics { contentDescription = "Open Settings" }
@@ -277,7 +292,7 @@ fun DashboardScreen(
                 Text(
                     text = "Today's Pulse",
                     style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -316,7 +331,10 @@ fun DashboardScreen(
             val isWithinMedicationWindow = remember {
                 com.couplefit.ui.components.isWithinDoseWindow("08:00 AM", 60)
             }
-            if (!isMedicationDismissed && isWithinMedicationWindow) {
+            // Disabled until medication schedules are real data: it showed every user a
+            // "Vitamin D3 due" prompt at 8 AM whose Log button saved nothing.
+            val medicationTrackingConnected = false
+            if (medicationTrackingConnected && !isMedicationDismissed && isWithinMedicationWindow) {
                 MedicationDuePill(
                     medicationName = "Vitamin D3",
                     scheduledTime = "08:00 AM",
@@ -369,128 +387,118 @@ fun DashboardScreen(
             }
 
 
-            // 1. Health Connect Not Ready (Install or Update Needed)
+            // 1. Health Connect missing or outdated
             if (!healthData.isHealthConnectAvailable) {
-                Card(
+                com.couplefit.ui.veri.VeriNoticeCard(
+                    title = "Health Connect needed",
+                    body = "Install or update Health Connect so Alpha can read your steps and heart rate.",
+                    actionLabel = "Get app",
+                    onAction = { healthConnectViewModel.openHealthConnect(context) },
+                    accent = VeriPalette.Spike,
+                    reduceMotion = reduceMotion,
                     modifier = Modifier
-                        .fillMaxWidth()
                         .padding(horizontal = AppSpacing.md)
-                        .padding(bottom = AppSpacing.sm),
-                    shape = RoundedCornerShape(AppSpacing.md),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(AppSpacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Health Connect Required",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Text(
-                                text = "Install or update Health Connect from the Play Store to sync your fitness data.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = { healthConnectViewModel.openHealthConnect(context) },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            shape = RoundedCornerShape(AppSpacing.sm)
-                        ) {
-                            Text("Get App", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-
-            // 2. Permission Request Banner (if Health Connect permissions are not yet granted)
-            if (healthData.isHealthConnectAvailable && !healthData.hasPermissions) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppSpacing.md)
-                        .padding(bottom = AppSpacing.sm),
-                    shape = RoundedCornerShape(AppSpacing.md),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(AppSpacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Connect Health Connect",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = "Enable permissions to sync your daily steps & heart rate from Samsung Health.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = {
-                                try {
-                                    permissionLauncher.launch(healthConnectViewModel.permissions)
-                                } catch (e: Exception) {
-                                    healthConnectViewModel.openHealthConnect(context)
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            shape = RoundedCornerShape(AppSpacing.sm)
-                        ) {
-                            Text("Grant", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-
-            // Sync status with ANM-12 OrbitalSyncPulse kinetic feedback
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AppSpacing.md)
-                    .padding(bottom = AppSpacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OrbitalSyncPulse(isSyncing = healthData.isSyncing)
-
-                val pName = healthData.partnerName.ifBlank { "Partner" }
-                val syncText = if (healthData.isSyncing) {
-                    "Syncing couple pulse with Health Connect..."
-                } else healthData.lastSyncedAt?.let {
-                    val fmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault())
-                    "You & $pName are in sync • Updated ${fmt.format(it)}"
-                } ?: "Pull down to refresh your couple pulse"
-
-                Text(
-                    text = syncText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
+                        .padding(bottom = AppSpacing.sm)
                 )
             }
+
+            // 2. Health Connect present but read permissions not granted yet
+            if (healthData.isHealthConnectAvailable && !healthData.hasPermissions) {
+                com.couplefit.ui.veri.VeriNoticeCard(
+                    title = "Connect your health data",
+                    body = "Allow read access to steps and heart rate. Alpha never writes to Health Connect.",
+                    actionLabel = "Allow",
+                    onAction = {
+                        try {
+                            permissionLauncher.launch(healthConnectViewModel.permissions)
+                        } catch (e: Exception) {
+                            healthConnectViewModel.openHealthConnect(context)
+                        }
+                    },
+                    reduceMotion = reduceMotion,
+                    modifier = Modifier
+                        .padding(horizontal = AppSpacing.md)
+                        .padding(bottom = AppSpacing.sm)
+                )
+            }
+
+            // Veri couple bento: combined, you, partner, heart rate, active minutes.
+            // The live pill opens the hold-to-sync sheet (forced Health Connect + Firebase sync).
+            val shortSync = if (healthData.isSyncing) {
+                "Syncing…"
+            } else healthData.lastSyncedAt?.let {
+                "Synced " + DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault()).format(it)
+            } ?: "Tap to sync"
+            // Veri live graph head: You / Us / Partner chips, dot-matrix steps, drifting wave.
+            com.couplefit.ui.veri.VeriLiveHero(
+                userName = healthData.userName,
+                partnerName = healthData.partnerName,
+                userSteps = healthData.steps,
+                partnerSteps = healthData.partnerSteps,
+                pulseKey = healthData.lastSyncedAt,
+                reduceMotion = reduceMotion,
+                modifier = Modifier
+                    .padding(horizontal = AppSpacing.md)
+                    .padding(top = AppSpacing.sm, bottom = AppSpacing.lg)
+            )
+            com.couplefit.ui.veri.CouplePulseGrid(
+                userSteps = healthData.steps,
+                userProgress = healthData.stepsProgress,
+                partnerName = healthData.partnerName,
+                partnerSteps = healthData.partnerSteps,
+                partnerProgress = healthData.partnerStepsProgress,
+                heartRate = healthData.averageHeartRate.toInt(),
+                activeMinutes = healthData.activeMinutes + healthData.partnerActiveMinutes,
+                syncLabel = shortSync,
+                isSyncing = healthData.isSyncing,
+                onOpenSync = { showSyncSheet = true },
+                reduceMotion = reduceMotion,
+                modifier = Modifier
+                    .padding(horizontal = AppSpacing.md)
+                    .padding(bottom = AppSpacing.md),
+                onOpen = { card ->
+                    openMetric = when (card) {
+                        com.couplefit.ui.veri.PulseCard.Together -> com.couplefit.ui.veri.VeriMetric.Together
+                        com.couplefit.ui.veri.PulseCard.You, com.couplefit.ui.veri.PulseCard.Partner -> com.couplefit.ui.veri.VeriMetric.Steps
+                        com.couplefit.ui.veri.PulseCard.Heart -> com.couplefit.ui.veri.VeriMetric.HeartRate
+                        com.couplefit.ui.veri.PulseCard.Active -> com.couplefit.ui.veri.VeriMetric.ActiveMinutes
+                    }
+                }
+            )
+
+            // Couple pace: yesterday vs today on one track; the slide pill cheers the partner.
+            val paceToday = healthData.steps + healthData.partnerSteps
+            val pacePrevious = healthData.yesterdaySteps + healthData.yesterdayPartnerSteps
+            val pacePartner = healthData.partnerName.ifBlank { "Partner" }
+            com.couplefit.ui.veri.GlassCompareCard(
+                title = "Couple pace",
+                subtitle = shortSync,
+                previous = pacePrevious,
+                today = paceToday,
+                unit = "steps",
+                actionLabel = "Slide to cheer $pacePartner",
+                onAction = {
+                    healthConnectViewModel.sendNudgeToPartner(
+                        if (paceToday >= pacePrevious) "We're ahead of yesterday — keep going!"
+                        else "Let's catch yesterday's pace together"
+                    )
+                },
+                reduceMotion = reduceMotion,
+                modifier = Modifier
+                    .padding(horizontal = AppSpacing.md)
+                    .padding(bottom = AppSpacing.md)
+            )
+
+            // Veri website card 02: live heart-rate tick strip; opens the heart-rate view.
+            com.couplefit.ui.veri.VeriLiveMonitorCard(
+                heartRatePoints = healthData.heartRatePoints,
+                partnerHeartRate = healthData.partnerAverageHeartRate.toInt(),
+                reduceMotion = reduceMotion,
+                onOpen = { openMetric = com.couplefit.ui.veri.VeriMetric.HeartRate },
+                modifier = Modifier
+                    .padding(horizontal = AppSpacing.md)
+                    .padding(bottom = AppSpacing.md)
+            )
 
             // Warm Day-1 Onboarding / Cold-Start Guidance Card (WF-06, GLS-07, LAY-01)
             if (healthData.steps == 0L) {
@@ -504,19 +512,17 @@ fun DashboardScreen(
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                     border = null
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("🌱", fontSize = 20.sp)
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(VeriPalette.Lime))
                             Column {
                                 val pName = healthData.partnerName.ifBlank { "Partner" }
                                 val morningSubtitle = if (healthData.steps == 0L && healthData.partnerSteps == 0L && (healthData.yesterdaySteps > 0L || healthData.yesterdayPartnerSteps > 0L)) {
@@ -525,8 +531,8 @@ fun DashboardScreen(
                                     "Take your first morning steps with your partner."
                                 }
                                 Text(
-                                    text = "A fresh day together!",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    text = "A fresh day together",
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
@@ -536,15 +542,16 @@ fun DashboardScreen(
                                 )
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Writes synthetic Health Connect records: a developer aid, never shipped to users.
+                        if (com.couplefit.BuildConfig.DEBUG) Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(
-                                onClick = { healthConnectViewModel.writeMockData(1000L) },
+                                onClick = veriHaptic { healthConnectViewModel.writeMockData(1000L) },
                                 shape = RoundedCornerShape(AppSpacing.sm)
                             ) {
                                 Text("+1k Steps", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             }
                             TextButton(
-                                onClick = { healthConnectViewModel.addSamplePartnerSteps(1000L) },
+                                onClick = veriHaptic { healthConnectViewModel.addSamplePartnerSteps(1000L) },
                                 shape = RoundedCornerShape(AppSpacing.sm)
                             ) {
                                 val pName = healthData.partnerName.ifBlank { "Partner" }
@@ -555,955 +562,23 @@ fun DashboardScreen(
                 }
             }
 
-            // Swipeable View Selection Tabs (Side-by-Side vs My Stats vs Partner's Stats)
-            val pagerState = rememberPagerState(pageCount = { 3 })
-
-            Column(
+            // Veri lower half: who is ahead, cheers, active challenge. Replaces the old three-page
+            // pager (side-by-side / my stats / partner stats) and its horseshoe dials.
+            com.couplefit.ui.veri.VeriTodayDetails(
+                userName = healthData.userName,
+                partnerName = healthData.partnerName,
+                mySteps = healthData.steps,
+                partnerSteps = healthData.partnerSteps,
+                challenge = challengeState.activeChallenge,
+                onSendCheer = { cheer -> healthConnectViewModel.sendNudgeToPartner(cheer) },
+                onOpenChallenges = onViewAllChallenges,
+                onOpenTogether = { openMetric = com.couplefit.ui.veri.VeriMetric.Together },
+                reduceMotion = reduceMotion,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .padding(horizontal = AppSpacing.md)
-                    .padding(bottom = AppSpacing.md)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // Tab 0: Side-by-Side
-                    FilterChip(
-                        selected = pagerState.currentPage == 0,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(0)
-                            }
-                        },
-                        label = { Text("Side-by-Side") },
-                        leadingIcon = {
-                            AnimatedActivityIcon(
-                                modifier = Modifier.size(16.dp),
-                                tint = VitalsAccent,
-                                reduceMotion = reduceMotion
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = VitalsAccent.copy(alpha = 0.15f),
-                            selectedLabelColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        border = null
-                    )
+                    .padding(top = AppSpacing.sm)
+            )
 
-                    // Tab 1: My Stats
-                    FilterChip(
-                        selected = pagerState.currentPage == 1,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(1)
-                            }
-                        },
-                        label = { Text("My Stats") },
-                        leadingIcon = {
-                            AnimatedFootstepsIcon(
-                                modifier = Modifier.size(16.dp),
-                                tint = StepsAccent,
-                                reduceMotion = reduceMotion
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = StepsAccent.copy(alpha = 0.15f),
-                            selectedLabelColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        border = null
-                    )
-
-                    // Tab 2: Partner's Stats
-                    FilterChip(
-                        selected = pagerState.currentPage == 2,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(2)
-                            }
-                        },
-                        label = {
-                            val pName = healthData.partnerName.ifBlank { "Partner" }
-                            Text("${pName}'s Stats", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        },
-                        leadingIcon = {
-                            AnimatedHeartIcon(
-                                modifier = Modifier.size(16.dp),
-                                tint = SystemRed,
-                                isPulsing = pagerState.currentPage == 2,
-                                reduceMotion = reduceMotion
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SystemRed.copy(alpha = 0.15f),
-                            selectedLabelColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        border = null
-                    )
-                }
-
-                // Pager Indicators
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    repeat(3) { index ->
-                        val isSelected = pagerState.currentPage == index
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 3.dp)
-                                .size(if (isSelected) 8.dp else 6.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (isSelected) VitalsAccent else MaterialTheme.colorScheme.outline
-                                )
-                                .then(
-                                    Modifier.pointerInput(index) {
-                                        detectTapGestures {
-                                            coroutineScope.launch {
-                                                pagerState.animateScrollToPage(index)
-                                            }
-                                        }
-                                    }
-                                )
-                        )
-                    }
-                }
-            }
-
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = AppSpacing.md),
-                pageSpacing = AppSpacing.md
-            ) { page ->
-                val isPageActive = pagerState.currentPage == page
-                AnimatedVisibility(
-                    visibleState = visibleState,
-                    enter = if (reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        fadeIn(animationSpec = spring(stiffness = Spring.StiffnessLow)) +
-                                slideInVertically(
-                                    initialOffsetY = { 40 },
-                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                                )
-                    }
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        if (page == 0) {
-                            // --- SIDE-BY-SIDE DASHBOARD TAB (combine(myFlow, partnerFlow)) ---
-                            WeeklyStreakRow(
-                                todaySteps = healthData.steps,
-                                goal = healthData.stepsGoal,
-                                modifier = Modifier.padding(bottom = AppSpacing.xs)
-                            )
-
-                            Text(
-                                text = "ACTIVITY COMPARISON",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                letterSpacing = 0.5.sp,
-                                modifier = Modifier.padding(bottom = AppSpacing.xs)
-                            )
-
-                            // Dual Activity Motion Gauges with Double-Tap Cheer & Telemetry Status Pill (FLOW-02, FLOW-03, POP-01)
-                            SideBySideActivityCard(
-                                healthData = healthData,
-                                reduceMotion = reduceMotion,
-                                animTrigger = popInTrigger,
-                                onSendCheer = { cheerMessage ->
-                                    healthConnectViewModel.sendNudgeToPartner(cheerMessage)
-                                },
-                                onPingPartner = {
-                                    healthConnectViewModel.sendNudgeToPartner("Ping! Please sync your activity 📡")
-                                    healthConnectViewModel.addSamplePartnerSteps(500L)
-                                }
-                            )
-
-                            Spacer(modifier = Modifier.height(AppSpacing.xs))
-
-                            // Quick-Action Nudges elevated directly into the Thumb Zone under rings (WF-01, TST-06)
-                            QuickNudgeRow(
-                                partnerName = healthData.partnerName,
-                                mySteps = healthData.steps,
-                                partnerSteps = healthData.partnerSteps,
-                                reduceMotion = reduceMotion,
-                                onSendNudge = { nudgeMessage ->
-                                    healthConnectViewModel.sendNudgeToPartner(nudgeMessage)
-                                }
-                            )
-
-                            Spacer(modifier = Modifier.height(AppSpacing.xs))
-
-                            // Standings Card
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = AppSpacing.xs)
-                                    .iosGlass(shape = MaterialTheme.shapes.large),
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                                border = null
-                            ) {
-                                Column(modifier = Modifier.padding(AppSpacing.md)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = "TODAY'S COMPETITION",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        AnimatedHeartIcon(
-                                            modifier = Modifier.size(16.dp),
-                                            tint = SystemRed,
-                                            isPulsing = true,
-                                            reduceMotion = reduceMotion
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(AppSpacing.xs))
-                                    val stepDiff = healthData.steps - healthData.partnerSteps
-                                    val standingText = when {
-                                        stepDiff > 0 -> "🏆 You're leading by ${stepDiff} steps!"
-                                        stepDiff < 0 -> "⚡ ${healthData.partnerName} is leading by ${-stepDiff} steps!"
-                                        else -> "🤝 Tied at ${healthData.steps} steps! Keep moving!"
-                                    }
-                                    Text(
-                                        text = standingText,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (stepDiff >= 0) SystemGreen else SystemRed
-                                    )
-                                    val totalSteps = (healthData.steps + healthData.partnerSteps).coerceAtLeast(1L).toFloat()
-                                    val userRatio = (healthData.steps.toFloat() / totalSteps).coerceIn(0.05f, 0.95f)
-                                    Spacer(modifier = Modifier.height(AppSpacing.xs))
-                                    // Playful Tug-of-War Balance Bar (TST-08)
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                                    ) {
-                                        Row(modifier = Modifier.fillMaxSize()) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxHeight()
-                                                    .weight(userRatio)
-                                                    .background(CoupleFitIdentityTokens.UserPrimary)
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxHeight()
-                                                    .weight(1f - userRatio)
-                                                    .background(CoupleFitIdentityTokens.PartnerPrimary)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Active Challenge Mini-Preview linking to Tab 2 Challenges (CSA-04 & Wireframe 1)
-                            ActiveChallengePreviewCard(
-                                challenge = challengeState.activeChallenge,
-                                partnerName = healthData.partnerName,
-                                onViewAllChallenges = onViewAllChallenges
-                            )
-
-                            Spacer(modifier = Modifier.height(AppSpacing.sm))
-
-                            // Harmonized Live Heart Rate & Vitals Waveform Card (Phase 22 / DSN-05)
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = AppSpacing.xs)
-                                    .iosGlass(shape = MaterialTheme.shapes.large),
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                                border = null
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(AppSpacing.md)
-                                ) {
-                                    // 1. Unified Dashboard Category Header (DSN-05)
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f, fill = false),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            AnimatedHeartIcon(
-                                                modifier = Modifier.size(16.dp),
-                                                tint = VitalsAccent,
-                                                isPulsing = healthData.averageHeartRate > 0,
-                                                reduceMotion = reduceMotion
-                                            )
-                                            Text(
-                                                text = "LIVE HEART RATE",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                letterSpacing = 0.5.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-
-                                        // Status Pill matching Activity Gauges and Standings (Two-Material tactile badge)
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(
-                                                    color = if (healthData.averageHeartRate > 0) SystemGreen.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                                    shape = RoundedCornerShape(12.dp)
-                                                )
-                                                .border(
-                                                    width = 1.dp,
-                                                    if (healthData.averageHeartRate > 0) SystemGreen.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                                                    RoundedCornerShape(12.dp)
-                                                )
-                                        ) {
-                                            Text(
-                                                text = if (healthData.averageHeartRate > 0) "🟢 Live Telemetry" else "⚪ Health Connect",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = if (healthData.averageHeartRate > 0) SystemGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(AppSpacing.xs))
-
-                                    // 2. Hero Metric Readout & Context Row
-                                    val chartPoints = remember(healthData.heartRatePoints, healthData.averageHeartRate) {
-                                        if (healthData.heartRatePoints.size > 1) {
-                                            healthData.heartRatePoints
-                                        } else {
-                                            val baseBpm = if (healthData.averageHeartRate > 0) healthData.averageHeartRate.toFloat() else 72f
-                                            listOf(
-                                                ChartDataPoint("06:00", (baseBpm - 6f).coerceIn(45f, 180f)),
-                                                ChartDataPoint("09:00", (baseBpm + 4f).coerceIn(45f, 180f)),
-                                                ChartDataPoint("12:00", (baseBpm + 14f).coerceIn(45f, 180f)),
-                                                ChartDataPoint("15:00", (baseBpm + 6f).coerceIn(45f, 180f)),
-                                                ChartDataPoint("18:00", (baseBpm + 18f).coerceIn(45f, 180f)),
-                                                ChartDataPoint("21:00", (baseBpm - 2f).coerceIn(45f, 180f))
-                                            )
-                                        }
-                                    }
-
-                                    val currentBpm = if (healthData.averageHeartRate > 0) {
-                                        healthData.averageHeartRate.toInt()
-                                    } else {
-                                        chartPoints.lastOrNull()?.value?.toInt() ?: 72
-                                    }
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Bottom
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.Bottom,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            NumberPopInCounter(
-                                                value = currentBpm.toLong(),
-                                                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                animTrigger = popInTrigger,
-                                                reduceMotion = reduceMotion,
-                                                modifier = Modifier.alignByBaseline()
-                                            )
-                                            Text(
-                                                text = "BPM",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = VitalsAccent,
-                                                modifier = Modifier.alignByBaseline()
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = if (healthData.averageHeartRate > 0) "• Resting Avg" else "• Baseline Telemetry",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.alignByBaseline()
-                                            )
-                                        }
-
-                                        // Peak / Min chips if data is present
-                                        if (chartPoints.size > 1) {
-                                            val peakVal = chartPoints.maxOf { it.value }.toInt()
-                                            val minVal = chartPoints.minOf { it.value }.toInt()
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(AppSpacing.xs),
-                                                    color = ColorCritical.copy(alpha = 0.12f)
-                                                ) {
-                                                    Text(
-                                                        text = "▲ $peakVal Peak",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = ColorCritical,
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                    )
-                                                }
-                                                if (peakVal != minVal) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(AppSpacing.xs),
-                                                        color = ColorInfo.copy(alpha = 0.12f)
-                                                    ) {
-                                                        Text(
-                                                            text = "▼ $minVal Min",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            color = ColorInfo,
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(AppSpacing.sm))
-
-                                    // 3. Liqui Glass Waveform Stage (Interactive Spline Graph Restored)
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(145.dp)
-                                    ) {
-                                        if (chartPoints.isNotEmpty()) {
-                                            InteractiveChart(
-                                                data = chartPoints,
-                                                lineColor = VitalsAccent,
-                                                metricTitle = "Heart Rate",
-                                                reduceMotion = reduceMotion,
-                                                syncTrigger = if (isExplicitRefresh) syncTrigger else 0,
-                                                showHeader = false,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        } else {
-                                            LiveHeartRateEmptyWaveform(
-                                                tint = VitalsAccent,
-                                                reduceMotion = reduceMotion,
-                                                onSyncClick = { healthConnectViewModel.checkStatusAndFetchData() },
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        } else if (page == 1) {
-                            // --- MY STATS TAB (Live from Health Connect) ---
-                            WeeklyStreakRow(
-                                todaySteps = healthData.steps,
-                                goal = healthData.stepsGoal,
-                                modifier = Modifier.padding(bottom = AppSpacing.xs)
-                            )
-
-                            Text(
-                                text = "ACTIVITY",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                letterSpacing = 0.5.sp,
-                                modifier = Modifier.padding(bottom = AppSpacing.xs)
-                            )
-
-                            StatCard(
-                                title = "My Stats",
-                                subtitle = if (!healthData.hasPermissions) "Permission required • Tap to grant" 
-                                           else if (healthData.steps == 0L) "0 steps today • Pull to sync" 
-                                           else "Live from Health Connect",
-                                stepsProgress = healthData.stepsProgress,
-                                exerciseProgress = healthData.exerciseProgress,
-                                stepsCount = healthData.steps,
-                                activeMinutesCount = healthData.activeMinutes,
-                                caloriesCount = healthData.caloriesBurned,
-                                onSyncClick = { healthConnectViewModel.checkStatusAndFetchData() },
-                                onAddSampleStepsClick = { healthConnectViewModel.writeMockData(1000L) },
-                                animTrigger = Pair(popInTrigger, isPageActive && pagerState.currentPage == 1),
-                                isExplicitRefresh = isExplicitRefresh,
-                                reduceMotion = reduceMotion,
-                                staggerIndex = 0,
-                                isPartner = false,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .wrapContentHeight()
-                            )
-
-                            Spacer(modifier = Modifier.height(AppSpacing.md))
-
-                            // Heart Rate Section
-                            Column(modifier = Modifier.padding(bottom = AppSpacing.xs)) {
-                                Text(
-                                    text = "MY VITALS",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    letterSpacing = 0.5.sp
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = "Heart Rate & ECG",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    AnimatedActivityIcon(
-                                        modifier = Modifier.size(20.dp),
-                                        tint = VitalsAccent,
-                                        reduceMotion = reduceMotion
-                                    )
-                                }
-                            }
-
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(260.dp)
-                                    .iosGlass(shape = MaterialTheme.shapes.large),
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = Color.Transparent
-                                ),
-                                border = null
-                            ) {
-                                val myChartData = remember(healthData.heartRatePoints, healthData.averageHeartRate) {
-                                    if (healthData.heartRatePoints.size > 1) {
-                                        healthData.heartRatePoints
-                                    } else {
-                                        val baseBpm = if (healthData.averageHeartRate > 0) healthData.averageHeartRate.toFloat() else 72f
-                                        listOf(
-                                            ChartDataPoint("06:00", (baseBpm - 6f).coerceIn(45f, 180f)),
-                                            ChartDataPoint("09:00", (baseBpm + 4f).coerceIn(45f, 180f)),
-                                            ChartDataPoint("12:00", (baseBpm + 14f).coerceIn(45f, 180f)),
-                                            ChartDataPoint("15:00", (baseBpm + 6f).coerceIn(45f, 180f)),
-                                            ChartDataPoint("18:00", (baseBpm + 18f).coerceIn(45f, 180f)),
-                                            ChartDataPoint("21:00", (baseBpm - 2f).coerceIn(45f, 180f))
-                                        )
-                                    }
-                                }
-
-                                if (myChartData.isNotEmpty()) {
-                                    InteractiveChart(
-                                        data = myChartData,
-                                        lineColor = VitalsAccent,
-                                        metricTitle = "Heart Rate",
-                                        reduceMotion = reduceMotion,
-                                        syncTrigger = if (isExplicitRefresh) syncTrigger else 0,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(AppSpacing.md)
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(AppSpacing.md),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                text = if (healthData.hasPermissions) "No Heart Rate data logged today" else "Permissions required",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(
-                                                text = if (healthData.hasPermissions) "Records from Samsung Health will appear here once synced" else "Grant Health Connect permissions to view vitals",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                textAlign = TextAlign.Center
-                                            )
-                                            if (!healthData.hasPermissions) {
-                                                Spacer(modifier = Modifier.height(AppSpacing.sm))
-                                                Button(
-                                                    onClick = { permissionLauncher.launch(healthConnectViewModel.permissions) },
-                                                    shape = RoundedCornerShape(AppSpacing.xs),
-                                                    colors = ButtonDefaults.buttonColors(containerColor = VitalsAccent)
-                                                ) {
-                                                    Text(
-                                                        text = "Grant Permissions",
-                                                        color = Color.Black,
-                                                        fontWeight = FontWeight.Bold,
-                                                        style = MaterialTheme.typography.labelMedium
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            
-                            Spacer(modifier = Modifier.height(AppSpacing.md))
-
-                            // Oxygen Saturation Card
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(260.dp)
-                                    .iosGlass(shape = MaterialTheme.shapes.large),
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = Color.Transparent
-                                ),
-                                border = null
-                            ) {
-                                val o2ChartData = healthData.oxygenSaturationPoints
-
-                                if (o2ChartData.isNotEmpty()) {
-                                    InteractiveChart(
-                                        data = o2ChartData,
-                                        lineColor = VitalsAccent, // You can use a different color if preferred
-                                        metricTitle = "Blood Oxygen (%)",
-                                        reduceMotion = reduceMotion,
-                                        syncTrigger = if (isExplicitRefresh) syncTrigger else 0,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(AppSpacing.md)
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(AppSpacing.md),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                text = if (healthData.hasPermissions) "No Blood Oxygen data today" else "Permissions required",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(
-                                                text = if (healthData.hasPermissions) "Records from Samsung Health will appear here once synced" else "Grant Health Connect permissions to view vitals",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                textAlign = TextAlign.Center
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            // --- PARTNER'S STATS TAB ---
-                            Text(
-                                text = "ACTIVITY",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                letterSpacing = 0.5.sp,
-                                modifier = Modifier.padding(bottom = AppSpacing.xs)
-                            )
-
-                            StatCard(
-                                title = "${healthData.partnerName}'s Stats",
-                                subtitle = if (healthData.partnerHasTodayData) healthData.partnerLastUpdatedLabel else "Awaiting partner sync • Offline ready",
-                                stepsProgress = healthData.partnerStepsProgress,
-                                exerciseProgress = healthData.partnerExerciseProgress,
-                                stepsCount = healthData.partnerSteps,
-                                activeMinutesCount = healthData.partnerActiveMinutes,
-                                caloriesCount = healthData.partnerCaloriesBurned,
-                                onSyncClick = { healthConnectViewModel.checkStatusAndFetchData() },
-                                onAddSampleStepsClick = { healthConnectViewModel.addSamplePartnerSteps(1000L) },
-                                animTrigger = Pair(popInTrigger, isPageActive && pagerState.currentPage == 2),
-                                isExplicitRefresh = isExplicitRefresh,
-                                reduceMotion = reduceMotion,
-                                staggerIndex = 0,
-                                isPartner = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .wrapContentHeight()
-                            )
-
-                            Spacer(modifier = Modifier.height(AppSpacing.md))
-
-                            // Partner Card: displays offline cached values from Room SSOT with last updated label
-                            PartnerOfflineCard(
-                                partnerName = healthData.partnerName,
-                                partnerSteps = healthData.partnerSteps,
-                                partnerActiveMinutes = healthData.partnerActiveMinutes,
-                                partnerCalories = healthData.partnerCaloriesBurned,
-                                partnerAvgHr = healthData.partnerAverageHeartRate,
-                                lastUpdatedLabel = healthData.partnerLastUpdatedLabel,
-                                animTrigger = Pair(popInTrigger, isPageActive && pagerState.currentPage == 2),
-                                reduceMotion = reduceMotion
-                            )
-
-                            Spacer(modifier = Modifier.height(AppSpacing.md))
-
-                            // Apple Fitness-style Couple Competition / Standings Card
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = AppSpacing.xs)
-                                    .iosGlass(shape = MaterialTheme.shapes.large),
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = Color.Transparent
-                                ),
-                                border = null
-                            ) {
-                                Column(modifier = Modifier.padding(AppSpacing.md)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = "TODAY'S COMPETITION",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        AnimatedHeartIcon(
-                                            modifier = Modifier.size(16.dp),
-                                            tint = SystemRed,
-                                            isPulsing = true,
-                                            reduceMotion = reduceMotion
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(AppSpacing.xs))
-                                    val stepDiff = healthData.steps - healthData.partnerSteps
-                                    val standingText = when {
-                                        stepDiff > 0 -> "You're leading by ${stepDiff} steps!"
-                                        stepDiff < 0 -> "${healthData.partnerName} is leading by ${-stepDiff} steps!"
-                                        else -> "Tied at ${healthData.steps} steps! Keep moving!"
-                                    }
-                                    Text(
-                                        text = standingText,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (stepDiff >= 0) SystemGreen else SystemRed
-                                    )
-                                    val totalSteps = (healthData.steps + healthData.partnerSteps).coerceAtLeast(1L).toFloat()
-                                    val userRatio = (healthData.steps.toFloat() / totalSteps).coerceIn(0.05f, 0.95f)
-                                    Spacer(modifier = Modifier.height(AppSpacing.xs))
-                                    // Playful Tug-of-War Balance Bar (TST-08)
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-                                    ) {
-                                        Row(modifier = Modifier.fillMaxSize()) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxHeight()
-                                                    .weight(userRatio)
-                                                    .background(CoupleFitIdentityTokens.UserPrimary)
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxHeight()
-                                                    .weight(1f - userRatio)
-                                                    .background(CoupleFitIdentityTokens.PartnerPrimary)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(AppSpacing.sm))
-
-                            // Interactive Nudge Button
-                            NudgeButton(
-                                text = "Send a Cheer to ${healthData.partnerName}",
-                                onClick = { healthConnectViewModel.sendNudgeToPartner() },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
-                            Spacer(modifier = Modifier.height(AppSpacing.md))
-
-                            Column(modifier = Modifier.padding(bottom = AppSpacing.xs)) {
-                                Text(
-                                    text = "${healthData.partnerName.uppercase()}'S VITALS",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    letterSpacing = 0.5.sp
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = "Daily Summary",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    AnimatedActivityIcon(
-                                        modifier = Modifier.size(20.dp),
-                                        tint = VitalsAccent,
-                                        reduceMotion = reduceMotion
-                                    )
-                                }
-                            }
-
-                            // Partner's Average Heart Rate Card (Daily Aggregate Only)
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(140.dp)
-                                    .iosGlass(shape = MaterialTheme.shapes.large),
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = Color.Transparent
-                                ),
-                                border = null
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(AppSpacing.md),
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = "Average Heart Rate",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        AnimatedHeartIcon(
-                                            modifier = Modifier.size(22.dp),
-                                            tint = VitalsAccent,
-                                            isPulsing = healthData.partnerAverageHeartRate > 0.0,
-                                            reduceMotion = reduceMotion
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(AppSpacing.xs))
-                                    if (healthData.partnerAverageHeartRate > 0.0) {
-                                        NumberPopInCounter(
-                                            value = healthData.partnerAverageHeartRate.toLong(),
-                                            style = MaterialTheme.typography.headlineMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                color = VitalsAccent
-                                            ),
-                                            suffix = " BPM",
-                                            animTrigger = Pair(popInTrigger, isPageActive && pagerState.currentPage == 2),
-                                            reduceMotion = reduceMotion
-                                        )
-                                    } else {
-                                        Text(
-                                            text = "No HR aggregate shared today",
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Text(
-                                        text = "Daily average synchronized via Firestore",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(AppSpacing.md))
-
-                            // Partner's Blood Oxygen SpO2 Card (Daily Aggregate Only)
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(140.dp)
-                                    .iosGlass(shape = MaterialTheme.shapes.large),
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = Color.Transparent
-                                ),
-                                border = null
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(AppSpacing.md),
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = "Blood Oxygen (SpO2)",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "🫁 O2",
-                                            fontWeight = FontWeight.Bold,
-                                            color = StepsAccent
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(AppSpacing.xs))
-                                    if (healthData.partnerAverageOxygenSaturation > 0.0) {
-                                        NumberPopInText(
-                                            text = String.format(java.util.Locale.US, "%.1f%%", healthData.partnerAverageOxygenSaturation),
-                                            style = MaterialTheme.typography.headlineMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                color = StepsAccent
-                                            ),
-                                            animTrigger = Pair(popInTrigger, isPageActive && pagerState.currentPage == 2),
-                                            reduceMotion = reduceMotion
-                                        )
-                                    } else {
-                                        Text(
-                                            text = "No SpO2 aggregate shared today",
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Text(
-                                        text = "Daily average synchronized via Firestore",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-
-                    }
-                }
-            }
             
             // Dock scroll clearance (GLS-10, APL-03)
             Spacer(modifier = Modifier.height(96.dp))
@@ -1516,6 +591,14 @@ fun DashboardScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
+        )
+
+        com.couplefit.ui.veri.VeriMetricDetailHost(
+            metric = openMetric,
+            userName = healthData.userName,
+            partnerName = healthData.partnerName,
+            reduceMotion = reduceMotion,
+            onDismiss = { openMetric = null }
         )
     }
 }

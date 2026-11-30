@@ -204,6 +204,18 @@ educeMotion (snaps cleanly), remembered background/border/indicator gradient bru
 | **MSH-01** | Expo Mesh Gradient Background SDK Implementation | User Request ([`docs.expo.dev/versions/latest/sdk/mesh-gradient/`](https://docs.expo.dev/versions/latest/sdk/mesh-gradient/)) | 🎨 **Native Mesh Canvas & Harmonic Motion** | `MeshGradient.kt`, `MainActivity.kt`, `SettingsScreen.kt` | User requested applying official Expo Mesh Gradient SDK specification (`expo-mesh-gradient`) to app background: (1) Direct API parity (`MeshGradient`, `MeshGradientView`, `columns`, `rows`, `colors`, `points`, `smoothsColors`, `mask`); (2) High-performance AGSL `RuntimeShader` on Android 13+ (API 33+) evaluating Hermite inverse-distance spatial weighting ($C^\infty$ continuous, zero banding) at 60/120 FPS; (3) Multi-radial Canvas fallback on Android < 13; (4) Living harmonic Lissajous vertex drift with organic breathing; (5) Accessibility `reduceMotion` locking coordinates; (6) Curated CoupleFit midnight, aurora, and sunset presets; (7) Multi-stage obsidian vignette veil ensuring WCAG AA 4.5:1 text contrast; (8) User preference switch in Settings Experience Hub. | Background lacked fluid native mesh gradient canvas capabilities matching modern Expo/SwiftUI standards. | Authored `MeshGradient.kt` with AGSL/Canvas dual-tier pipeline, wired `AmbientMeshGradientBackground` in `MainActivity.kt`, added user toggle in `SettingsScreen.kt`. Tested 100% green on `testDebugUnitTest` and verified live on Google Pixel 10 Pro (`emulator-5554`). | 🟢 Resolved |
 | **EXPO-02** | Expo Glass Effect Component Architecture (GlassContainer & GlassView) | User Request ([docs.expo.dev/versions/latest/sdk/glass-effect/](https://docs.expo.dev/versions/latest/sdk/glass-effect/)) | 🎨 **Native Glass Components & Refraction** | LiquidGlass.kt, CoupleFitNavigationSuite.kt | User requested applying official Expo Glass Effect SDK specification to bottom bar: (1) GlassContainer composable parent coordinating nested glass surfaces with spacing thresholds and composition locals; (2) GlassView composable with glassEffectStyle (Regular, Clear, None), 	intColor, colorScheme, and isInteractive; (3) Sliding active indicator capsule migrated to child GlassView(Clear) with crystalline refraction (6dp blur, 26dp refraction, cyan tint wash, specular rim); (4) isLiquidGlassAvailable() runtime helper; (5) Decoupled 100% crisp foreground typography; (6) Unit tests in ExpoGlassEffectTest.kt. | Bottom navigation dock lacked component-level encapsulation matching official Expo SDK GlassContainer and GlassView architecture. | Implemented GlassContainer and GlassView in LiquidGlass.kt, wrapped bottom dock in GlassContainer, rendered sliding indicator as child GlassView(Clear) with interactive spring haptics. 100% unit tests passed (36/36 green), verified live on Android Emulator (emulator-5554). | 🟢 Resolved |
 | **BGV-08** | Restore Ambient Video Aurora Gradient Background | User Request | 🎨 **Atmospheric Background & Video Engine** | `MainActivity.kt`, `SettingsScreen.kt` | User requested changing back the gradient background how it was previously: (1) Reverted default background from experimental AGSL mesh gradient back to living ambient video background (`AmbientVideoBackground`); (2) Changed SharedPreferences key to `expo_mesh_gradient_enabled` defaulting to `false`, ensuring all devices immediately restore the ambient video background; (3) Kept switch in Settings Experience Hub as an optional laboratory setting; (4) Verified full optical harmony with Phase 46 Expo Glass Effect bottom dock; (5) Tested 100% green on `testDebugUnitTest` and verified live on `emulator-5554`. | Experimental AGSL mesh gradient replaced calibrated ambient video background, causing color discordance. | Reverted default background in `MainActivity.kt` and `SettingsScreen.kt` to `AmbientVideoBackground`, restoring deep sapphire/emerald living video background behind all screens. | 🟢 Resolved |
+| **SYNC-01** | Firebase Sync Review (2026-11-24) | `/karpathy-guidelines` + `ecc:kotlin-reviewer` + `ecc:security-reviewer` | 🔵 **Correction Needed** | `FirebaseSyncManager.kt` | A second Firestore writer (`users/{uid}/sharedView/{date}`) duplicated the live path `couples/{coupleId}/daily/{uid}_{date}` with different field names (`averageHeartRate` vs `avgHr`). It had no production callers. | Two sources of truth for partner data; a future caller would silently write data the partner never reads. | Removed the writer; `FirebaseSyncManager` keeps only the pure `prepareDailyAggregatePayload` privacy contract. `SyncRepositoryImpl` is the single upload path. Removed the one test of the deleted writer. | 🟢 Resolved |
+| **SYNC-02** | Firebase Sync Review (2026-11-24) | `/karpathy-guidelines` | 🔵 **Correction Needed** | `SyncRepositoryImpl.kt`, `CoupleFitPreferencesDataStore.kt` | The 15-minute upload throttle used one global timestamp, so the first non-forced upload of a new day was skipped if the previous day synced minutes earlier. | Partner saw stale data for up to 15 min after midnight. | Throttle applies only when the last successful sync was for the same day: new `last_sync_date` key written atomically with the timestamp via `recordLastSync(timestamp, dateStr)`. Regression test `uploadMyDailyAggregate is not throttled for a new day…`. | 🟢 Resolved |
+| **SYNC-03** | Firebase Sync Review (2026-11-24) | `ecc:kotlin-reviewer` | 🔴 **Crash Risk** | `PartnerRepositoryImpl.kt`, `HealthConnectViewModel.kt` | Partner snapshots were written to Room from an unscoped `CoroutineScope(Dispatchers.IO)` with no error handling, so one failed write crashed the app and killed the scope. The live listener was also bound to the start date and never followed midnight. | App crash on a Room write failure; partner card stuck on yesterday after midnight. | Writes now run in the `callbackFlow` scope with try/catch (rethrowing cancellation); `existing!!` replaced with safe calls. The ViewModel checks the date once a minute (timers pause in deep sleep, no Firestore reads) and re-subscribes when the day changes. Regression test `listenToPartnerDaily keeps caching snapshots after a failed Room write`. | 🟢 Resolved |
+| **SYNC-04** | Firebase Sync Review (2026-11-24) | `/karpathy-guidelines` | 🔴 **Functional Defect** | `PokeActionCallback.kt`, `WidgetEntryPoint.kt` | Home-screen widget "Poke" always wrote to `couples/couple_1/nudges` as `user_1`; `firestore.rules` rejects that, so no poke was ever delivered, yet it logged success (`sendNudge` returns a `Result`, it does not throw). | Widget poke silently never reached the partner. | Uses the signed-in user's session (`FirebaseAuthManager.getCurrentSession()`), skips when not linked, logs the real `Result`, rethrows cancellation. Security review: a stale cache can only be rejected by the rules, never write outside the couple. | 🟢 Resolved |
+| **SYNC-05** | Firebase Sync Review (2026-11-24) | `/karpathy-guidelines` | 🧼 **Maintainability** | 11 main-source files | Placeholder ids `"couple_1"` / `"partner_1"` were repeated as string literals in ~33 places. | Easy to drift and break the "never sync placeholder ids" guard. | Centralised in `domain/model/PlaceholderIds.kt` (`PLACEHOLDER_COUPLE_ID`, `PLACEHOLDER_PARTNER_ID`); literals replaced in main sources (tests unchanged). Firebase init guard in `FirebaseModule` was evaluated and not added: `FirebaseInitProvider` initializes Firebase before `Application.onCreate` in this single-process app. | 🟢 Resolved |
+| **PAIR-BH-01** | Bug Hunter scan (2026-11-24), CHUNK-1-1 | `/bug-hunter app/src/main --scan-only` | 🔴 **Functional Defect** | `FirebaseAuthManager.kt`, `AuthViewModel.kt` | The `users/{uid}` listener falls back to cached couple/partner ids when the remote values are null, and only `signOut()` clears the cache, so an unlink never takes effect locally. | User stays "linked" to the ex-partner across cold starts. | Trust server snapshots (and `status == "UNLINKED"`) over the cache; add `clearCachedLink()` on unlink. See [`PLAN_PHASE_82_BUGHUNTER_DATA_PAIRING_FIXES.md`](PLAN_PHASE_82_BUGHUNTER_DATA_PAIRING_FIXES.md) step 1. | 🟡 **Fixed, unit-tested** (2026-11-25): 221/221 `testDebugUnitTest`, `compileDebugAndroidTestKotlin` green. ARTEMIS device check pending. |
+| **PAIR-BH-02** | Bug Hunter scan (2026-11-24), CHUNK-1-2 | `/bug-hunter app/src/main --scan-only` | 🔴 **Functional Defect** | `AuthViewModel.kt`, `CoupleLinkManager.kt` | `activeInvite` is never cleared, and link detection accepts `members.size >= 2` whatever the couple's status. | After an unlink, the invite screen re-links to the ex-partner. | Clear `activeInvite` on link and unlink; require `status == "LINKED"`. Plan step 2. | 🟡 **Fixed, unit-tested** (2026-11-25): 221/221 `testDebugUnitTest`, `compileDebugAndroidTestKotlin` green. ARTEMIS device check pending. |
+| **PAIR-BH-03** | Bug Hunter scan (2026-11-24), CHUNK-1-3 | `/bug-hunter app/src/main --scan-only` | 🔵 **Correction Needed** | `AuthViewModel.kt` | A code entered before sign-in is redeemed twice: by the session collector and by the sign-in `onSuccess`. | False "Couldn't connect" overlay after a successful pairing. | Single redeem trigger plus an in-flight guard. Plan step 3. | 🟡 **Fixed, unit-tested** (2026-11-25): 221/221 `testDebugUnitTest`, `compileDebugAndroidTestKotlin` green. ARTEMIS device check pending. |
+| **PAIR-BH-04** | Bug Hunter scan (2026-11-24), CHUNK-1-4 | `/bug-hunter app/src/main --scan-only` | 🔴 **Security (CWE-939)** | `AuthViewModel.kt`, `EnterCodeScreen.kt` | Invite deep links, including the exported `couplefit://` scheme, auto-redeem with no confirmation. | Any app or page can pair a signed-in, unpaired user with an attacker's invite and expose their shared health data. | A deep link only prefills; redeeming needs an explicit confirm, and links are ignored while linked. Plan step 4. | 🟡 **Fixed, unit-tested** (2026-11-25): 221/221 green. Device-verified on emulator-5554 (deep link waits for confirm; rotation keeps state); evidence `logs/phase82/`. |
+| **PAIR-BH-05** | Bug Hunter scan (2026-11-24), CHUNK-3-1 | `/bug-hunter app/src/main --scan-only` | 🔵 **Correction Needed** | `MainActivity.kt` | `onCreate` re-handles the invite deep link on every recreation. | Rotation after pairing via a link moves to EnterCode and shows a pairing failure. | Handle only when `savedInstanceState == null`, and clear the consumed intent data. Plan step 5. | 🟡 **Fixed, unit-tested** (2026-11-25): 221/221 green. Device-verified on emulator-5554 (deep link waits for confirm; rotation keeps state); evidence `logs/phase82/`. |
+| **SHARE-BH-01** | Bug Hunter scan (2026-11-24), CHUNK-2-1 | `/bug-hunter app/src/main --scan-only` | 🔴 **Privacy (CWE-359)** | `SyncRepositoryImpl.kt`, `HealthConnectViewModel.kt` | Turning a sharing toggle off only omits the metric from future uploads; the `merge()` write keeps old values readable by the partner. | Heart rate and SpO2 stay visible after the user revokes sharing. | `FieldValue.delete()` for disabled metrics, plus a revoke backfill over the user's own daily docs. Plan step 6. | 🟡 **Fixed, unit-tested** (2026-11-25): 221/221 `testDebugUnitTest`, `compileDebugAndroidTestKotlin` green. ARTEMIS device check pending. |
+| **STEP-BH-01** | Bug Hunter scan (2026-11-24), CHUNK-4-3 | `/bug-hunter app/src/main --scan-only` | 🔴 **Data Loss** | `HardwareStepSensorManager.kt`, `HealthConnectViewModel.kt` | A same-day reboot resets the hardware step baseline, and the smaller total overwrites the stored one, which is then uploaded. | Today's steps drop (e.g. 3000 → 700) locally and for the partner. | Carry a same-day offset across reboots; never lower the stored total. Plan step 7 (Bug Hunter safe-autofix canary). | 🟡 **Fixed, unit-tested** (2026-11-25): 221/221 `testDebugUnitTest`, `compileDebugAndroidTestKotlin` green. ARTEMIS device check pending. |
 
 ---
 
@@ -412,6 +424,7 @@ git grep "WRITE_" "app/src/main/AndroidManifest.xml"
 | **Run 16** | `.\gradlew.bat testDebugUnitTest` | 🟢 **BUILD SUCCESSFUL** | `44s` | **Phase 31 Verification (TYP-02)**: Typography scale hierarchy verified; size collision between headlineSmall (21sp) and titleLarge (19sp) eliminated. |
 | **Run 17** | `testDebugUnitTest --tests "com.couplefit.ui.ReadableMeasureArchitectureTest"` | 🟢 **PASSED** | `11s` | **Phase 32 Verification (MSR-01 to MSR-07)**: `Modifier.readableMeasure()` and `Modifier.dialogMeasure()` constraint contracts verified. |
 | **Run 18** | `.\gradlew.bat testDebugUnitTest` & `compileDebugAndroidTestKotlin` | 🟢 **BUILD SUCCESSFUL** | `43s` | **Phase 33 Verification (BGV-06)**: Global ambient video background across all screens verified; 100% green bar on all 32 unit tests and 31 UI test tasks. |
+| **Run 19** | `.\gradlew.bat testDebugUnitTest` & `compileDebugAndroidTestKotlin` | 🟢 **BUILD SUCCESSFUL** | `2m 49s` | **Firebase sync fixes (SYNC-01 to SYNC-05)**: 191 tests, 0 failures, 0 errors, including the two new regression tests; androidTest sources compile. Not verified on a device (no emulator/device attached). |
 
 
 ---
@@ -4947,3 +4960,239 @@ The user instructed: *"Can you apply this to bottom bar https://docs.expo.dev/ve
 | **`PHASE74-DIAGNOSTIC`** | Blocker Diagnostic Logic | Verified SDK update required, permission revoked, sharing disabled, empty hub feeder unlinked, and battery optimization blocker models | 🟢 Passed |
 | **`PHASE74-COOLDOWN`** | 60-Second Debounce Logic | Verified `testForegroundAutoSync_respectsSixtySecondCooldown` enforces minimum 60,000ms delay between auto-syncs | 🟢 Passed |
 
+
+
+---
+
+## 98. Phase 75: Google ARTEMIS Mobile Testing Harness Setup, MCP Integration & Live Execution (`ART-01`, `ART-02`) 🤖📱🚀
+
+> **Target Documents & Code**:
+> - [`MCP1.md`](file:///C:/Project/Couple_fit/CoupleFit/Documentation/MCP1.md)
+> - [`phases.md`](file:///C:/Project/Couple_fit/CoupleFit/Documentation/phases.md) §Phase 75
+> - `C:\Project\artemis`
+> - `~/.gemini/config/mcp_config.json`
+> - `~/.gemini/settings.json`
+> - `~/.claude.json`
+
+### 98.1 Master Defect & Remediation Log
+| ID | Origin Source | Category | Component | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`ART-01`** | User Request ("install this github repo http://github.com/google/artemis and run the app in it") | 🟡 **Testing Infrastructure / Android Automation** | `C:\Project\artemis`, `uv`, Python 3.13 | Artemis repository was uninstalled and unavailable on the system; unable to run automated multimodal mobile agent testing. | Cloned `https://github.com/google/artemis` into `C:\Project\artemis`. Built Python 3.13 venv with 190 packages via `uv sync`. Deployed platform-tools, verified local ADB server on tcp:5037, and verified Angular Showcase UI. | 🟢 **Resolved** |
+| **`ART-02`** | IDE Integration & MCP Specification | 🟡 **Agent Protocol / Tool Integration** | `mcp_server`, `~/.gemini/settings.json`, `~/.claude.json` | Artemis MCP server was unregistered across IDE configurations; AI coding assistants could not invoke `mobile_run_task`, `mobile_diagnose`, or inspect UI hierarchies. | Executed `artemis mcp --install antigravity` and `artemis mcp --install claude`. Updated `mcpServers.artemis` in `settings.json` and synchronized global rules (`rules/artemis.md`). Verified with `uv run artemis doctor`. | 🟢 **Resolved** |
+| **`ART-03`** | Device & App Execution | 🟡 **Live Device Verification / Execution** | `emulator-5554`, `com.couplefit` | Application needed verified live deployment and execution inside the active emulator under Artemis supervision. | Booted Android 17 emulator (`emulator-5554`, `Pixel_10_Pro`). Installed Artemis Accessibility Helper. Built CoupleFit `app-debug.apk` (110.9 MB) and installed on emulator. Launched `com.couplefit.MainActivity` in foreground; captured verified screenshot `couplefit_live_screen.png`. | 🟢 **Resolved** |
+
+### 98.2 Verification Evidence
+| Evidence ID | Scenario | Verification Method | Status |
+| :--- | :--- | :--- | :--- |
+| **`PHASE75-CLONE`** | Repository & Venv Setup | `git clone https://github.com/google/artemis` and `uv sync` installed 190 packages | 🟢 Passed |
+| **`PHASE75-DOCTOR`** | Artemis Doctor Health Check | `uv run artemis doctor` verified Python, config, MCP host, emulator connection, helper, and showcase UI | 🟢 Passed |
+| **`PHASE75-MCP`** | Multi-IDE Protocol Registration | Registered in Antigravity (`mcp_config.json`, `settings.json`) and Claude Code (`.claude.json`) | 🟢 Passed |
+| **`PHASE75-BUILD`** | CoupleFit Local Verification | `.\gradlew.bat testDebugUnitTest` (148/148 passed), `compileDebugAndroidTestKotlin` (0 errors), `assembleDebug` (success) | 🟢 Passed |
+| **`PHASE75-INSTALL`** | Live Device Installation | `adb install -r app-debug.apk` streamed and verified package `com.couplefit` | 🟢 Verified |
+| **`PHASE75-LAUNCH`** | Foreground Activity Execution | `am start -n com.couplefit/.MainActivity` verified foreground window `com.couplefit/com.couplefit.MainActivity` | 🟢 Verified |
+| **`PHASE75-SCREEN`** | High-Res Visual Proof | Captured live screenshot `couplefit_live_screen.png` (3.8 MB) saved to artifact directory | 🟢 Verified |
+
+
+---
+
+## 99. Phase 76: Autonomous Multimodal ARTEMIS Test Execution & Live Telemetry Verification (`ART-04`, `ART-05`) 🤖✨📱
+
+> **Target Documents & Code**:
+> - [`PHASE76_ARTEMIS_EXECUTION_REPORT.md`](file:///C:/Project/Couple_fit/CoupleFit/Documentation/PHASE76_ARTEMIS_EXECUTION_REPORT.md)
+> - [`Fixinglist.md`](file:///C:/Project/Couple_fit/CoupleFit/Documentation/Fixinglist.md) §99
+> - [`phases.md`](file:///C:/Project/Couple_fit/CoupleFit/Documentation/phases.md) §Phase 76
+> - `C:\Project\artemis\config\artemis.jsonc`
+> - `C:\Project\artemis\traces\web_1794860535_31e573ee_PASS_2026-11-17T01-52-24`
+
+### 99.1 Master Defect & Remediation Log
+| ID | Origin Source | Category | Component | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`ART-04`** | LLM API Server Capacity & Model Failover | 🟡 **API Reliability / Model Configuration** | `config/artemis.jsonc`, `google.genai` | Default Artemis config specified `gemini-3.8-flash` with fallback `gemini-3.7-flash`. Google Gemini API returned repeated `503 UNAVAILABLE: This model is currently experiencing high demand`, leading to execution timeout. | Tested candidate multimodal models with provided Gemini API key. Discovered `gemini-3.5-flash`, `gemini-3.5-flash-lite`, and `gemini-3.1-flash-lite` have 100% immediate availability and ultra-low latency. Updated `artemis.jsonc` default model and flagship preset to `gemini-3.5-flash` with `gemini-3.5-flash-lite` fallback. Verified green status with `uv run artemis doctor`. | 🟢 **Resolved** |
+| **`ART-05`** | Autonomous Device Execution & Telemetry Assertion | 🟢 **End-to-End Multimodal Verification** | `emulator-5554`, `com.couplefit`, `FlashRunner` | Automated mobile testing harness required running an autonomous closed-loop test on CoupleFit in the active emulator to verify live screen telemetry, partner synchronization, and UI stability. | Launched Artemis daemon scheduler on port 8000 and dispatched goal: *"Open CoupleFit, inspect the Today dashboard, verify steps display and partner sync state"*. Artemis attached to `emulator-5554`, inspected UI hierarchy via UIAutomator2, perceived foreground dashboard, verified user steps (0), partner steps (3,273), date (Tuesday, Nov 17), and sync state (*"You & AkashDeep Sahu are in sync"*). Passed with exit code 0 (`PASS_2026-11-17T01-52-24`). | 🟢 **Resolved** |
+
+### 99.2 Verification Evidence
+| Evidence ID | Scenario | Verification Method | Status |
+| :--- | :--- | :--- | :--- |
+| **`PHASE76-MODEL`** | Gemini Model Failover & Ping Check | Direct Python test verified `gemini-3.5-flash` and `gemini-3.5-flash-lite` respond with 200 OK | 🟢 Passed |
+| **`PHASE76-DAEMON`** | Artemis Daemon Scheduler | Started background daemon (PID 27320) and verified `http://127.0.0.1:8000/api/status` | 🟢 Passed |
+| **`PHASE76-RUN`** | Autonomous Closed-Loop Test | `uv run artemis run "Open CoupleFit, inspect the Today dashboard, verify steps display and partner sync state" --profile flash --device-serial emulator-5554 --locked-app com.couplefit --without-video-recording-tools` | 🟢 Passed |
+| **`PHASE76-TELEMETRY`** | Telemetry & Partner Sync Perception | Artemis confirmed *"You & AkashDeep Sahu are in sync • Updated 1:36 AM"*, TaleOrbit steps (0), AkashDeep steps (3,273), and battery optimization banner | 🟢 Verified |
+| **`PHASE76-TRACE`** | Trace & Telemetry Artifacts | Persisted trace directory at `C:\Project\artemis\traces\web_1794860535_31e573ee_PASS_2026-11-17T01-52-24` with exit code 0 | 🟢 Verified |
+
+| **`ART-06`** | User Request ("run app in artemis" / "open all in artemis") | 🟢 **Autonomous Multi-Screen Exploration** | `emulator-5554`, `com.couplefit`, `FlashRunner` | User requested running an autonomous multimodal exploration across all primary tabs and screens in CoupleFit. | Dispatched autonomous goal: *"Open CoupleFit, explore all primary tabs in the app: Today, Challenges, Health Trends, and Couple Hub. Verify each screen renders cleanly and report their states."* Artemis traversed the entire app: Step 1 (Today dashboard confirmed), Step 2 (Challenges tab tapped at `[499, 2653]`), Step 3 (Health Trends tab tapped at `[779, 2653]`), Step 4 (Couple Hub tapped at `[1062, 2690]`), and Step 5 (Turn 5 state validation). Completed with explanation: *"Successfully opened CoupleFit and explored all four primary tabs: Today, Challenges, Health Trends, and Couple Hub. Each screen rendered cleanly with complete UI elements and active status indicators."* Exit code 0 (`PASS_2026-11-17T02-05-30`). | 🟢 **Resolved** |
+
+| **`PHASE76-ALL-TABS`** | Multi-Tab Traversal & Rendering | Artemis executed 5 turns traversing Today, Challenges, Trends, and Couple Hub with 100% clean rendering | 🟢 Verified |
+| **`PHASE76-ALL-SCREEN`** | Visual Proof of All Tabs Run | Captured screenshot `couplefit_all_tabs_screen.png` (3.3 MB) saved to artifact directory | 🟢 Verified |
+
+---
+
+## 100. Phase 77: Apple-Style Switch (`SW-01`, `SW-02`) 🎚️
+
+> **Target Code**: `app/src/main/java/com/couplefit/ui/components/AppleSwitch.kt`, `ui/settings/SettingsScreen.kt` (`SettingsSwitchRow`)
+
+| ID | Category | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`SW-01`** | 🟢 **UI Port** | Material `Switch` replaced by a port of unlumen-ui `AppleSwitch` (md/neutral: 62x30 track, 32x24 thumb, spring 700/48/0.55 mapped to Compose, grab spring 500/25, glass liquid layer, glow, inset highlights). `SettingsSwitchRow` was the only `Switch` in `app/src/main`. | Ported from the published registry source (`ui.unlumen.com/r/apple-switch.json`). | 🟢 Done |
+| **`SW-02`** | 🟡 **Robustness / A11y** | Cancelled gestures left the thumb stretched or mid-track; 30dp hit area under the 44dp rule; blur is a no-op below API 31, so the liquid layer drew as a hard white pill. | Reset state in `finally`; 48dp touch box; glow and liquid layers only drawn on API >= 31. | 🟢 Done |
+
+**Verification**: `testDebugUnitTest` + `compileDebugAndroidTestKotlin` green; debug build installed on `emulator-5554`. Visual and drag review done manually by the owner (ARTEMIS run skipped by request).
+
+---
+
+## 101. Phase 78: Liquid Glass Metric Cards (`LG-01`, `LG-02`) 🧊
+
+> **Target Code**: `ui/glass/LiquidGlass.kt` (`liquidGlassCard`, `LocalBackgroundBackdrop`), `ui/glass/BackdropEngine.kt` (`lens(cornerRadius)`), `MainActivity.kt`, `ui/dashboard/components/SideBySideActivityCard.kt`, `ui/dashboard/components/DashboardStatComponents.kt` (`StatCard`)
+> **Reference**: [QWEA0/Liquid-Glass-Android](https://github.com/QWEA0/Liquid-Glass-Android) (View-system library; its lens pipeline was ported onto the in-house Compose backdrop engine instead of adding the dependency)
+
+| ID | Category | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`LG-01`** | 🟢 **UI Redesign** | Metric cards (Activity Gauges, My Stats / partner `StatCard`) used `iosGlass`, a flat translucent fill with no real backdrop sampling. | New `Modifier.liquidGlassCard`: 140% saturation + 12dp blur of the background, rounded-rect SDF bevel refraction (20dp bevel, 16dp power) with rim dispersion on API 33+, theme tint, top specular sheen, graded 1dp rim. Falls back to `iosGlass` below API 31 or with glass disabled. | 🟢 Done |
+| **`LG-02`** | 🟡 **Architecture** | The existing app backdrop records the whole content tree, so a card inside it would sample itself. `lens()` also forced pill corners. | Added `LocalBackgroundBackdrop`, recorded from the ambient video / mesh background only in `MainActivity`. `lens()` takes `cornerRadius` (pill default, existing callers unchanged). | 🟢 Done |
+
+**Verification**: `testDebugUnitTest` + `compileDebugAndroidTestKotlin` green; debug build installed and launched on `emulator-5554`. ARTEMIS visual review skipped by request.
+
+---
+
+## 102. Phase 79: Alpha — Veri Redesign, Measured Motion & Spark Backend Audit (`BE-01`…`BE-18`, `UI-01`…`UI-03`, `MOT-01`, `VERI-01`) 🧭
+
+> **Full report**: [`PHASE79_ALPHA_VERI_BACKEND_AUDIT.md`](PHASE79_ALPHA_VERI_BACKEND_AUDIT.md)
+> **Target Code**: `firestore.rules`, `firestore.indexes.json`, `functions/src/index.ts`, `data/remote/CoupleLinkManager.kt`, `data/repository/{Partner,Sync,Challenge}RepositoryImpl.kt`, `domain/model/{ChallengeScoring,PartnerNames}.kt`, `ui/veri/{VeriMotion,VeriLiveHero,VeriKit,VeriComponents}.kt`, `ui/dashboard/DashboardScreen.kt`, `ui/trends/*`, `ui/hub/*`
+> **Root cause**: project `couplefit-6053a` is on Spark, so Cloud Functions were never deployed (404). Phase 67/68 moved pairing into the app and opened the rules to make that work, which produced the holes below. Owner decision 2026-11-19: stay on Spark.
+
+| ID | Category | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`BE-01`** | 🔴 **Security** | Any user could set `partnerId` to themselves on any profile and then read it plus the victim's daily health docs. | Link fields must be backed by the couple after the write; foreign writes only inside a redemption or to clear a pointer to yourself. | 🟢 Resolved |
+| **`BE-02`** | 🔴 **Security** | `invites` readable (and listable) by every signed-in user. | `get` by code only, `list` only own invites. | 🟢 Resolved |
+| **`BE-03`** | 🔴 **Security** | Any user could join or take over a couple with fewer than 2 members. | Join only `[creator] → [creator, me]` while redeeming its pending, unexpired invite in the same transaction. | 🟢 Resolved |
+| **`BE-04`** | 🔴 **Security** | `cpl_…` direct couple-ID pairing joined arbitrary couples and rewrote the other profile. | Removed from `CoupleLinkManager`, `AuthViewModel` and Settings dialog (6-digit numeric only). | 🟢 Resolved |
+| **`BE-05`** | 🔴 **Security** | Auto-convergence `arrayUnion`-ed the device into other couples. | Removed; mismatch is logged only. | 🟢 Resolved |
+| **`BE-06`** | 🟠 **Reliability** | 6 s timeout + catch-all fallback hid real server errors and created duplicate couples on cold starts. | 30 s callable; fallback only on bare 404; server messages verbatim; post-timeout link re-check. | 🟢 Resolved |
+| **`BE-07`** | 🟠 **Sync** | Dual-write to a cached old couple was denied and aborted the whole upload. | Upload only to the current couple. | 🟢 Resolved |
+| **`BE-08`** | 🟠 **Data integrity** | Partners without a name were labelled "Akash" (UID length > 10 matched every UID) and that name was persisted and mirrored to Firestore. | Neutral `PARTNER_FALLBACK_NAME`, never persisted; `resolvePartnerDisplayName`. Tests updated to the neutral contract. | 🟢 Resolved |
+| **`BE-09`** | 🟠 **Security** | Invite codes from non-crypto RNGs. | `crypto.randomInt` / `SecureRandom`. | 🟢 Resolved |
+| **`BE-10`** | 🟠 **Functions** | Alias exports registered duplicate triggers (double pushes). | Aliases removed. | 🟢 Resolved |
+| **`BE-11`** | 🟠 **Functions** | Nudge limiter query lacked a composite index, so no nudge was ever delivered. | Transactional per-sender cooldown doc; index declared too. | 🟢 Resolved |
+| **`BE-12`** | 🟠 **Privacy** | `deleteUserData` queried `fromUid` (field is `senderUid`); past couples untouched. | Fixed field; collection-group deletes with field overrides; Spark in-app deletion path. | 🟢 Resolved |
+| **`BE-13`** | 🟡 **Cost / Auth** | `evaluateChallengesNow` unauthenticated full scan. | Auth + caller's couple only. | 🟢 Resolved |
+| **`BE-14`** | 🟡 **Spark gap** | Challenge progress always 0 without functions. | `ChallengeScoring` in-app, same algorithm as server (`ChallengeScoringTest`). | 🟢 Resolved |
+| **`BE-15`** | 🟡 **Spark gap** | Nudges write-only without functions. | Live listener → toast, notification, heartbeat haptic; recipient-only `SEEN`. | 🟢 Resolved |
+| **`BE-16`** | 🟡 **UX** | Nudges sent with `senderName = "You"`. | Real user name. | 🟢 Resolved |
+| **`BE-17`** | 🟡 **Deploy** | `engines.node: 18` decommissioned. | Node 22. | 🟢 Resolved |
+| **`BE-18`** | 🟡 **Security** | No redeem attempt limit on the server path. | `rateLimits` fixed window, 10/hour. | 🟢 Resolved |
+| **`UI-01`** | 🟡 **Honesty** | Hard-coded medications, daily Vitamin D3 pill, invented birthdays and pairing date. | Empty state, pill disabled, "Add birthday", pairing date from today. | 🟢 Resolved |
+| **`UI-02`** | 🟡 **Data viz** | Trends: 0 steps shown as 1 %; 95 % synchrony with a partner at 0. | No clamp; 0 % when only one moved. | 🟢 Resolved |
+| **`UI-03`** | 🟡 **Copy** | "Paired for 1 Days". | Pluralised. | 🟢 Resolved |
+| **`MOT-01`** | 🟢 **Motion** | Entrance used an unmeasured spring (70 ms stagger). | Measured from Veri reel 1165282333: 1100 ms, cubic-bezier(0.05, 0.20, 0.60, 0.95), 170 ms stagger, 11 % rise, defocus 16 dp → 0. | 🟢 Done |
+| **`VERI-01`** | 🟢 **UI** | Today lacked Veri's live-graph head; HC banners were Material alert cards. | `VeriLiveHero` (You/Us/Partner chips, dot-matrix count, wave) and `VeriNoticeCard`; themed-icon vector restored. | 🟢 Done |
+
+**Verification**: `testDebugUnitTest` 159/159; `compileDebugAndroidTestKotlin` green; `assembleDebug` green; Firestore emulator rules suite 25/25; functions mocha 17/17; screenshots on `alpha_api35` emulator. ARTEMIS not available on this machine. Rules and indexes **deployed to `couplefit-6053a` on 2026-11-19** (released; live indexes verified with `firestore:indexes`).
+
+---
+
+## 103. Phase 80: Veri Parity Pass — Dials Removed, Website Live Graph, Full-Screen Metrics (`DIAL-01`, `PAR-01`, `PAR-02`, `WEB-01`, `FS-01`, `UX-01`) 📈
+
+> **Details**: [`PHASE79_ALPHA_VERI_BACKEND_AUDIT.md`](PHASE79_ALPHA_VERI_BACKEND_AUDIT.md) §6
+> **Target Code**: `ui/veri/{VeriTodayDetails,VeriLiveMonitor,VeriMetricDetail,MetricHistoryViewModel,CouplePulseGrid,VeriKit}.kt`, `ui/dashboard/DashboardScreen.kt` (1,602 → ~690 lines), `ui/theme/Theme.kt`, `ui/challenge/ChallengesScreen.kt`, `ui/trends/HealthTrendsScreen.kt`, `ui/settings/SettingsScreen.kt`, `ui/navigation/CoupleFitNavigationSuite.kt`
+
+| ID | Category | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`DIAL-01`** | 🔵 **Owner request** | Semicircle dials: lime ring on *Together today*; 240° horseshoe gauges in the Today pager. | Dot-matrix "% of goal"; pager removed. | 🟢 Done |
+| **`PAR-01`** | 🟢 **UI** | Today below the bento was pre-Veri (Material chips, iosGlass cards, charts). | `VeriTodayDetails` (Who's ahead, cheers, challenge field). | 🟢 Done |
+| **`WEB-01`** | 🟢 **UI / Motion** | Veri website's animated graph missing from the app home. | `VeriLiveMonitorCard` from real heart-rate samples. | 🟢 Done |
+| **`FS-01`** | 🟢 **UI / Motion** | Metric cards had no detail view; taps only replayed a count-up. | Full-screen two-person 7-day view with draw-in, scrub haptics, spring open/close. | 🟢 Done |
+| **`PAR-02`** | 🟢 **UI** | Jade Material primary, tab row, 12 dp buttons, red danger block. | Cream primary, `VeriSegmented`, pills, quiet danger plate. | 🟢 Done |
+| **`UX-01`** | 🟡 **Polish** | Scrolled content collided with the status-bar clock. | Gradient scrim in the shell. | 🟢 Done |
+
+**Verification**: 159/159 unit tests, androidTest compile, assembleDebug, emulator screenshots of every tab and the full views.
+
+---
+
+## 104. Dead Code Removal — Non-UI Layer (`DEAD-01`)
+
+> **Full report**: [`DEAD_CODE_REMOVAL.md`](DEAD_CODE_REMOVAL.md)
+> **Target Code**: `data/{model,local,healthconnect,remote,repository}/*`, `domain/repository/*`, `di/FirebaseModule.kt`, `util/{RemoteConfigManager,NotificationHelper}.kt`; deleted `service/NotificationSystem.kt`, `domain/usecase/GetCoupleDailySnapshotsUseCase.kt`
+
+| ID | Category | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`DEAD-01`** | 🟡 **Dead Code** | Unused declarations in the data/domain/di/util layers, each with 0 references in main/test/androidTest/manifest: a never-injected `NotificationSystem` and use case, 16 legacy model types, unused DataStore accessors and keys, 4 Health Connect helpers (one importing `ui.components`), a Room `@Transaction` wrapper, uncalled Remote Config getters, three never-injected Firebase providers, and the `syncWithPartner` → `syncDailyAggregate` / `observePartnerDailyAggregate` legacy sync chain. | Deleted in two gated passes (A1 leaves, A2 cascade): 19 files, 564 deletions, 0 insertions. Nothing restored. Kept on purpose: test-only symbols, all UI-layer dead code, and `HealthConnectSyncWorker` (upgraded installs still have the periodic work `HealthConnectPeriodicSync` enqueued; ship `cancelUniqueWork` before deleting it). | 🟢 Done |
+
+**Verification**: `testDebugUnitTest` 159/159 (0 failures, same as baseline); `compileDebugAndroidTestKotlin` and `assembleDebug` green; leftover grep across 37 symbols returns 0 hits; no UI, test, resource, Gradle or Functions file touched. Emulator smoke on `alpha_api35`: welcome, demo Today, Challenges, Trends, Couple Hub and Settings opened with no crash or process restart (0 FATAL lines in logcat); screenshots in `assets/dead-code-removal-smoke*.png`. Review: two-axis code review (standards + spec) found no runtime-affecting removal.
+
+---
+
+## 105. Phase 81: QR, Link & NFC Tap Partner Pairing (`PAIR-QR-01`, `PAIR-NFC-01`, `PAIR-FX-01`, `TEST-DATE-01`) 🤝📲
+
+> **Full plan & verification**: [`PLAN_PHASE_81_QR_NFC_PAIRING.md`](PLAN_PHASE_81_QR_NFC_PAIRING.md) §0–§7
+> **Target Code**: `data/pairing/{InviteCodes,QrCodes,NfcInvite,PairingDevice}.kt`, `service/PairingApduService.kt`, `ui/auth/{PairingVisuals,TapToPairScreen,InvitePartnerScreen,EnterCodeScreen,AuthViewModel}.kt`, `ui/veri/{VeriComponents,CouplePulseGrid}.kt`, `MainActivity.kt`, `AndroidManifest.xml`, `res/xml/{apduservice,file_paths}.xml`, `gradle/libs.versions.toml`, `app/build.gradle.kts`, `Phase70TelemetryConvergenceTest.kt`
+
+| ID | Category | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`PAIR-QR-01`** | 🔵 **Owner request** | Pairing was code-only. | Invite card gains a Code / QR toggle, Share QR code (PNG + link via FileProvider), Scan QR code (Google Code Scanner, no camera permission) and Upload QR from gallery (ZXing, bounded decode). One strict parser, `InviteCodes.parse`, serves deep links, QR, gallery and NFC. | 🟢 Resolved |
+| **`PAIR-NFC-01`** | 🔵 **Owner request** | No tap-to-pair when the phones are near. | Host Card Emulation: the inviter's `PairingApduService` serves the code only while the invite screen is started, with `requireDeviceUnlock`. The joiner's `TapToPairScreen` reads it in reader mode and sends a best-effort result APDU. Torch blinks once on both phones, only for NFC pairings and only after Firestore confirms the link. Two-phone hardware check pending (`PAIR-VER-01`). | 🟢 Resolved |
+| **`PAIR-FX-01`** | 🔵 **Owner request** | No connection animation on success and no failure cue. | Jade success reveal with "Connected". Red failure double flash (`#C62828`, peak alpha 0.45, ≤ 900 ms; reduce-motion gets one soft tint). `drawSensorDial` extracted from `SyncDial` and shared with the new `NfcDial`. | 🟢 Resolved |
+| **`TEST-DATE-01`** | 🟡 **Test** | `Phase70TelemetryConvergenceTest` used a hard-coded pairing date. | Pairing date is now relative to now. | 🟢 Resolved |
+
+**Verification**: `testDebugUnitTest` 190/190 pass; `compileDebugAndroidTestKotlin` compiles. Emulator `emulator-5554` (API 35): the Enter-code screen shows Scan QR and Upload QR at 56dp, and Tap phones is hidden because the emulator has no NFC; a wrong code produced the red flash (`.reanimate/nfc-sensor/clone-1/05-fail-1.png`) and the persistent error card. Instrumented `PairingVisualsComposeUiTest`: **6/6 pass on emulator-5554 (API 35)** — NFC panel heading + polite live status + moving radar sweep; Connecting lime fill; failure flash peak red share 0.2–0.45 (≤ 0.45 alpha, 2 pulses ≤ 900 ms) then onFinished; reduce-motion tint < 0.25; success reveal announces “Connected with your partner” then onFinished; on-screen QR (1 px/module, scaled without smoothing) decodes back to the invite link. Frames: `.reanimate/nfc-sensor/clone-3/` (sheets `sheet-nfc-vs-ref.png`, `sheet-success.png`, `sheet-fail.png`). Device measurement found the panel title at 2.5:1 on jade; vignette raised, now ≥ 6.6:1.. **Not verified:** the real two-phone NFC tap and torch (no NFC or flash on the emulator); the live invite QR card and the success path on device (anonymous Firebase auth is disabled, so guest mode cannot create invites, and Google sign-in was not performed). Review fixes applied: NFC result send and tag close moved off the composition scope; duplicate NFC reads close their tag; served window cleared when the screen stops; live regions no longer announce twice; QR rendered at module resolution; invite code no longer logged; success wash blocks taps.
+
+---
+
+## 106. Phase 83: Aera / Hydroflask Liquid-Glass Kit (`GLASS-01`…`GLASS-05`, `DETAIL-CRASH-01`) 🫧
+
+> **References**: Dribbble "Aera — Glucose Tracking Ring Companion" and "Hydroflask — Smart Water Bottle Mobile App" (RonDesignLab). Patterns rebuilt natively in Compose with the Veri palette. No artwork or images were copied. Both shot videos are marketing montages, so motion was matched by vocabulary (drift, twinkle, glass slide), not frame timing.
+> **Target Code**: new `ui/veri/VeriGlass.kt`; `ui/veri/{CouplePulseGrid,VeriLiveHero,VeriMetricDetail}.kt`; `ui/dashboard/DashboardScreen.kt`; new `test/.../ui/veri/VeriGlassTest.kt`
+
+| ID | Category | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`GLASS-01`** | 🔵 **Owner request** | The app's backdrop-refraction engine (`ui/glass/LiquidGlass.kt`) is never wired: no `LocalAppBackdrop` provider exists, so it always falls back to a flat plate. | `Modifier.veriGlass(shape, tint, rim)`: painted liquid glass (tint under content; top sheen, corner glint, soft 12dp inner edge and a gradient specular rim over it). Same on every API level, with no offscreen pass. `Modifier.glassBubble(selected, shape)` gives a cream fill when picked and glass when idle. | 🟢 Resolved |
+| **`GLASS-02`** | 🔵 **Owner request** | The pulse grid tiles lacked the Aera/Hydroflask glass squircle and halftone orb. | Pulse tiles use 40dp squircle corners and a glass rim. Glass sits after `veriPress`, so the rim scales with the press. A new `ParticleCluster` (counter-rotating halftone rings plus five twinkling sparkles, 14 s loop, static under reduced motion, hidden from TalkBack) is on the Active tile. | 🟢 Resolved |
+| **`GLASS-03`** | 🔵 **Owner request** | There was no Aera "AI scan" comparison and no slide-to-confirm control. | `GlassCompareCard` ("Couple pace") on Today: yesterday vs today on one track. A glass delta pill glides from yesterday's position once, then eases on live ticks, and the track is clipped at the pill's edges. `GlassSlidePill`: drag past 80% to cheer the partner (`sendNudgeToPartner`). Tapping the thumb plays the slide, and TalkBack gets a Button action (WCAG 2.5.7). | 🟢 Resolved |
+| **`GLASS-04`** | 🔵 **Owner request** | The You / Together / Partner chips and the S–T day chips were outlined circles. | Both are now glass bubbles with a spring selection scale (0.92 / 0.9 idle → 1.0). On the DayChip the click modifier comes before the scale, so the hit area stays full size. | 🟢 Resolved |
+| **`GLASS-05`** | 🔵 **Owner request** | The metric graph's selected point had no Hydroflask knob. | `CoupleLineGraph` draws a glass knob (14% fill, top-left highlight, 55% ring, white core) on the selected point. | 🟢 Resolved |
+| **`DETAIL-CRASH-01`** | 🔴 **Crash (pre-existing, e170747)** | Opening any metric detail crashed with `IllegalArgumentException: Corner size in Px can't be negative`. The open spring (damping 0.86) overshoots past 1, so `30 × (1 − p)` went negative in the dialog's `graphicsLayer` shape. | Radius clamped with `coerceAtLeast(0f)`. | 🟢 Resolved |
+
+**Review fixes (Kotlin + a11y reviewer, all applied)**:
+- The slide pill could send two nudges on a double tap or a re-drag, and a late spring could yank a new drag. Fixed with a single-flight `firing` guard.
+- Stale `onConfirm` / `reduceMotion` captured in `pointerInput`. Fixed with `rememberUpdatedState`.
+- Drag-end could read a stale position. Fixed by applying deltas `UNDISPATCHED`.
+- Per-frame recomposition while dragging, and in the chevron wave. Those reads moved to draw and layer lambdas.
+- White-label contrast on the lavender end of the compare card. The gradient now runs `#B8226F` → `#7A2E86` instead of Magenta → Lavender.
+- Label overflow (ellipsis) and RTL drag direction.
+
+**Verification**:
+- `testDebugUnitTest`: **224/224 pass**, including 3 new `VeriGlassTest` cases. `compileDebugAndroidTestKotlin` is green.
+- Emulator `emulator-5554` (`alpha_api35`), demo mode:
+  - Glass chips, tiles, orb, compare card and slide pill render (`assets/glass-kit-hero-chips.png`, `assets/glass-kit-grid-compare.png`).
+  - A real drag moves the thumb, fills the glass and fades the label (`assets/glass-kit-slide-mid.png`), and `sendNudge` fires.
+  - A triple tap on the thumb sends exactly 1 nudge.
+  - The accessibility tree shows a Button "Slide to cheer Partner", clickable.
+  - The Active-minutes detail opens with 0 FATAL in logcat, showing the glass day chips and the knob (`assets/glass-kit-detail-knob.png`).
+- **Not verified**: TalkBack spoken output on a device, RTL layout, the delivered nudge (demo mode gets Firestore `PERMISSION_DENIED`, which was already the case before this phase), and the motion feel on a physical phone.
+
+**Follow-up (same day): real refraction, `GLASS-06`, `AGSL-01` partial.** The owner asked for real liquid glass, pointing to the token recipe at liquidglassdesign.com/blog/liquid-glass-theme: backdrop blur and saturate, a 1px edge ring, a top specular highlight, and lens refraction. The painted material above covered only the last two styling tokens and sampled nothing behind it.
+
+| ID | Category | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`GLASS-06`** | 🔵 **Owner request** | `veriGlass` sampled nothing behind it. The `ui/glass` backdrop engine existed but was unwired. | `AuraCard(glassBackdrop = true)` records its aura on a separate layer, a sibling under the content, and provides it as `LocalVeriBackdrop`. `veriGlass` (now `@Composable`) then draws `drawBackdrop`: saturation ×1.6, an 8dp blur and, on API 33+, the AGSL rounded-rect lens with chromatic dispersion sized to the shape's corner radius. The painted tint, edge ring and specular rim stay on top. Glass falls back to painted when there is no backdrop (the flat charcoal plate, where the article notes there is nothing to refract), on API < 31, or when glass is off in Settings (`LocalLiquidGlassEnabled`). Enabled on the "Couple pace" card's icon bubble, delta pill and slide pill. Other `AuraCard` callers keep their original Column path. | 🟢 Resolved |
+| **`AGSL-01`** (partial) | 🔴 **Perf** | `BackdropEffectScope.lens()` compiled a new `RuntimeShader` on every draw. | `lensShader()` hook: each `DrawBackdropNode` compiles its two shaders once and reuses them. `DrawBackdropNode` also calls `invalidateDraw()` when repositioned, so moving glass redraws at its new offset (the same `LayoutCoordinates` instance did not trigger the state). `ParticleCluster` draws on its own layer, so its loop does not re-refract the glass it sits in. | 🟢 Resolved for this path |
+
+**Verification**:
+- `testDebugUnitTest` **224/224**; `compileDebugAndroidTestKotlin` green.
+- emulator-5554 (API 35): the slide pill and delta pill show a refracted rim band and pull saturated aura in from beyond their bounds (`assets/glass-kit-live-refraction.png`). 0 FATAL.
+- Frame cost, the same cold-start script with painted glass vs live glass, two runs each:
+  - CPU p50 is 46–48 ms painted vs 40–48 ms live. That is emulator noise; this emulator janks in both modes.
+  - GPU p50 is 11–13 ms painted vs 15–16 ms live, so about +3–4 ms for blur and lens under emulator GL.
+- **Not measured** on a physical device.
+
+**Follow-up: blur animation audit (`BLUR-01`…`BLUR-04`).** The owner said the blur animation "doesn't look good and consistent". I recorded the Enter-code entrance on emulator-5554 and read it frame by frame, then audited every blur in `app/src/main`.
+
+| ID | Category | Description & Root Cause | Correction / Action | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **`BLUR-01`** | 🟠 **Motion** | `VeriRise` showed opaque-but-smeared frames: opacity completes at 62.5% of the reveal (`alpha = v × 1.6`) while the blur ran linearly to 100%. In the recording, the title sat fully opaque and blurred from about 0.9 to 1.1 s. | The blur clears by `REVEAL_SHARP_AT = 0.7` on a squared falloff (under 0.5px at 0.625), so an element is sharp by the time it is opaque, and the last pixels of defocus melt away instead of stepping off. | 🟢 Resolved |
+| **`BLUR-02`** | 🟠 **Motion** | One fixed 16dp blur for every element: a 48dp chip became a smudge while a 146dp card barely softened. | `VeriMotion.revealBlurPx`: 12% of the element's own height, clamped to 4–16dp. The glass frost scales the same way (`minDim × 0.14`, 3–8dp), so a 24dp pill is no longer frosted like a 64dp one. | 🟢 Resolved |
+| **`BLUR-03`** | 🟠 **Perf / smoothness** | `VeriRise` and `NumberPopIn` read progress in composition, so every frame recomposed the content and rebuilt the blur modifier. | All reads moved into `graphicsLayer {}`; the blur is set as the layer's `renderEffect`, and the effect is dropped once it is under 0.5px. | 🟢 Resolved |
+| **`BLUR-04`** | 🟡 **Visual** | `NumberPopIn` used `TileMode.CLAMP`, which streaks glyph edges, and its own linear timeline. | It uses the shared `revealBlurEffect` (Decal edges) and the same sharp-before-opaque rule. | 🟢 Resolved |
+
+**Verification**:
+- `testDebugUnitTest` **227/227**, including the new `VeriMotionBlurTest`: the 4–16dp band, sharp before opaque, and blur that never increases. `compileDebugAndroidTestKotlin` green.
+- On-device recordings of the Enter-code and dashboard entrances: no opaque-smeared frames. Chips, labels, the dot-matrix number and the pulse tiles all sharpen as they finish fading in.
+- **Not verified**: a physical device, and API 31–32, where the blur runs but the glass lens does not.

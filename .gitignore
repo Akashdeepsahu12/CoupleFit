@@ -19,3 +19,24 @@ google-services.json
 .stitch_exports/
 .diorama_src/
 node_modules/
+
+# graphify generated output (contains local absolute paths)
+graphify-out/
+
+# Claude agent configuration
+.claude/
+
+# Temporary screenshots
+*.png
+!icon.png
+!app/src/**/*.png
+.reanimate/
+
+# Firebase emulator logs
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Agent hook logs (session transcripts) and bug-hunter scan output
+logs/
+.bug-hunter/

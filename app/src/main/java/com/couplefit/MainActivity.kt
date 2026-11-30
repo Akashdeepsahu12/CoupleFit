@@ -27,10 +27,14 @@ import com.couplefit.ui.components.AmbientVideoRegistry
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.couplefit.data.model.AuthFlowStep
+import com.couplefit.data.model.PairingFeedback
+import com.couplefit.data.pairing.InviteCodes
+import com.couplefit.data.pairing.blinkTorch
 import com.couplefit.ui.auth.AuthViewModel
 import com.couplefit.ui.auth.EnterCodeScreen
 import com.couplefit.ui.auth.InvitePartnerScreen
 import com.couplefit.ui.auth.LinkedConfirmationScreen
+import com.couplefit.ui.auth.PairingFeedbackOverlay
 import com.couplefit.ui.auth.SignInScreen
 import com.couplefit.ui.challenge.ChallengesScreen
 import com.couplefit.ui.components.NoInternetDialog
@@ -42,6 +46,9 @@ import com.couplefit.ui.network.NetworkViewModel
 import com.couplefit.ui.settings.SettingsScreen
 import com.couplefit.ui.theme.CoupleFitTheme
 import com.couplefit.ui.theme.ThemeCircularRevealContainer
+import com.couplefit.ui.glass.LocalBackgroundBackdrop
+import com.couplefit.ui.glass.layerBackdrop
+import com.couplefit.ui.glass.rememberLayerBackdrop
 import com.couplefit.ui.theme.rememberThemeRevealState
 import com.couplefit.ui.trends.HealthTrendsScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -64,7 +71,8 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT
             )
         )
-        handleDeepLink(intent)
+        // A recreation (rotation, theme change) re-delivers the original intent; its link was already consumed.
+        if (savedInstanceState == null) handleDeepLink(intent)
 
         val prefs = getSharedPreferences("couplefit_prefs", Context.MODE_PRIVATE)
 
@@ -125,6 +133,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // One torch pulse per NFC pairing; each feedback instance is a fresh key.
+            val pairingFeedback = authUiState.pairingFeedback
+            LaunchedEffect(pairingFeedback) {
+                if (pairingFeedback is PairingFeedback.Success && pairingFeedback.viaNfc) blinkTorch(applicationContext)
+            }
+
             if (isSettingsOpen) {
                 BackHandler {
                     isSettingsOpen = false
@@ -158,27 +172,20 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
+                    // Background-only backdrop: cards refract it without sampling themselves.
+                    val backgroundBackdrop = rememberLayerBackdrop()
+                    CompositionLocalProvider(LocalBackgroundBackdrop provides backgroundBackdrop) {
                     ThemeCircularRevealContainer(
                         revealState = revealState,
                         reduceMotion = effectiveReduceMotion
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            if (meshGradientEnabled) {
-                                // Persistent Global Living Expo Mesh Gradient Background across ALL screens (MSH-01)
-                                AmbientMeshGradientBackground(
-                                    modifier = Modifier.fillMaxSize(),
-                                    preset = MeshGradientPreset.CoupleFitMidnight,
-                                    reduceMotion = effectiveReduceMotion
-                                )
-                            } else {
-                                // Persistent Global Living Ambient Video Background across ALL screens (BGV-06)
-                                AmbientVideoBackground(
-                                    modifier = Modifier.fillMaxSize(),
-                                    videoResId = currentAmbientBgAsset.resId,
-                                    reduceMotion = effectiveReduceMotion,
-                                    isDarkTheme = isDarkTheme
-                                )
-                            }
+                            // Veri canvas: charcoal, breathing jade glow and film grain behind every screen.
+                            com.couplefit.ui.veri.VeriAmbientBackground(
+                                isDarkTheme = isDarkTheme,
+                                reduceMotion = effectiveReduceMotion,
+                                modifier = Modifier.fillMaxSize()
+                            )
 
                             // Main Routing Decision: Auth & Couple Linking Flow vs Dashboard
                             when (val step = authUiState.currentStep) {
@@ -198,7 +205,8 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onNavigateBack = {
                                         authViewModel.navigateToStep(AuthFlowStep.SignIn)
-                                    }
+                                    },
+                                    reduceMotion = effectiveReduceMotion
                                 )
                             }
                             is AuthFlowStep.EnterCode -> {
@@ -209,7 +217,8 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onNavigateBack = {
                                         authViewModel.navigateToStep(AuthFlowStep.SignIn)
-                                    }
+                                    },
+                                    reduceMotion = effectiveReduceMotion
                                 )
                             }
                             is AuthFlowStep.LinkedConfirmation -> {
@@ -323,11 +332,17 @@ class MainActivity : ComponentActivity() {
                         }
                         }
                     }
+                    }
 
                     NoInternetDialog(
                         isVisible = showOfflineDialog,
                         onDismiss = { networkViewModel.dismissOfflineDialog() }
                     )
+
+                    // Last child, outside the reveal container: a theme snapshot never captures or clips the outcome.
+                    PairingFeedbackOverlay(authUiState.pairingFeedback, effectiveReduceMotion) {
+                        authViewModel.consumePairingFeedback(it)
+                    }
                 }
             }
         }
@@ -335,26 +350,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleDeepLink(intent)
     }
 
     private fun handleDeepLink(intent: Intent) {
         val data = intent.data ?: return
-        timber.log.Timber.d("Incoming deep link data: $data")
-
-        val codeFromQuery = data.getQueryParameter("code")
-        val codeFromPath = data.lastPathSegment
-        val candidate = codeFromQuery ?: codeFromPath
-        val sixDigitRegex = Regex("""\b\d{6}\b""")
-
-        val extractedCode = if (!candidate.isNullOrBlank() && candidate.all { it.isDigit() } && candidate.length == 6) {
-            candidate
-        } else {
-            sixDigitRegex.find(data.toString())?.value
-        }
+        intent.data = null
+        // The invite code is a live credential: never log it or the link that carries it.
+        val extractedCode = InviteCodes.parse(data.toString())
 
         if (!extractedCode.isNullOrBlank()) {
-            timber.log.Timber.i("Successfully extracted pairing code: $extractedCode")
+            timber.log.Timber.i("Pairing code received from deep link")
             pendingInviteCode = extractedCode
         }
     }

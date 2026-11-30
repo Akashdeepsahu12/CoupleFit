@@ -1782,3 +1782,119 @@ Execute a holistic, cohesive redesign of CoupleFit's visual hierarchy, surfaces,
      - Android test compilation: 0 errors (`.\gradlew.bat compileDebugAndroidTestKotlin`).
      - APK build: Success in 33s (`.\gradlew.bat assembleDebug`).
 - **Release Tag**: `v2.9.60-sync-diagnostics-hardware-fallback`
+
+
+## Phase 75: Google ARTEMIS Mobile Testing Harness Setup, MCP Integration & Live App Execution (`ART-01`, `ART-02`) 🤖📱🚀
+- **Target Specifications**: User Request ("finalize the code base and install this github repo http://github.com/google/artemis and run the app in it"), [`MCP1.md`](file:///C:/Project/Couple_fit/CoupleFit/Documentation/MCP1.md), [`Fixinglist.md`](file:///C:/Project/Couple_fit/CoupleFit/Documentation/Fixinglist.md) §98
+- **Status**: Completed & Verified
+- **Key Deliverables**:
+  1. **Google ARTEMIS Framework Installation (`ART-01`)**:
+     - Cloned canonical Google ARTEMIS repository from `https://github.com/google/artemis` into `C:\Project\artemis`.
+     - Built isolated virtual environment with Python 3.13 and installed all 190 dependencies using `uv sync` (`artemis==1.0`, `artemis-client==0.1.0`, `FastMCP`, `uiautomator2`, `langchain`, `langgraph`, `adbutils`, `pydantic`).
+     - Installed portable Android SDK platform-tools and verified ADB server endpoint at `127.0.0.1:5037`.
+  2. **Multi-IDE Model Context Protocol (MCP) Registration (`ART-02`)**:
+     - Integrated ARTEMIS MCP server (`artemis`) and behavioral testing rules into Antigravity (`C:\Users\akash\.gemini\config\mcp_config.json`, `C:\Users\akash\.gemini\settings.json`, `C:\Users\akash\.gemini\rules\artemis.md`).
+     - Integrated ARTEMIS MCP server and rules into Claude Code (`C:\Users\akash\.claude.json`, `C:\Users\akash\.claude\rules\artemis.md`).
+     - Exposes universal device automation tools: `mobile_run_task`, `mobile_manage_task`, `mobile_get_device_state`, `mobile_inspect_trace`, and `mobile_diagnose`.
+  3. **Live Device Boot & Accessibility Helper Deployment (`ART-03`)**:
+     - Booted Android 17 emulator (`emulator-5554`, `Pixel_10_Pro`) with full hardware acceleration.
+     - Automatically verified and provisioned the Artemis Accessibility Helper APK (`artemis helper`) on `emulator-5554` for robust UI tree inspection.
+  4. **CoupleFit Production Compilation & Device Execution (`ART-04`)**:
+     - Finalized CoupleFit codebase: cleaned git tracking, committed `.gitignore` and `graphify-out` hygiene.
+     - Passed local test suite: 148/148 unit tests passing (`.\gradlew.bat testDebugUnitTest`).
+     - Passed AndroidTest Kotlin compilation (`.\gradlew.bat compileDebugAndroidTestKotlin`).
+     - Compiled debug APK (`app-debug.apk`, 110.9 MB in 1m via `assembleDebug`).
+     - Deployed APK to `emulator-5554` via `adb install -r app-debug.apk`.
+     - Launched `com.couplefit/.MainActivity` in the foreground; captured verified live screenshot `couplefit_live_screen.png`.
+  5. **Artemis System Doctor Audit (`ART-05`)**:
+     - Executed `uv run artemis doctor`: Python Runtime (✔ OK), System Config (✔ OK), MCP Integration Host (✔ OK), Device Connected (`emulator-5554`, ✔ OK), Accessibility Helper (✔ Ready), Node/npm (✔ Installed), Showcase UI (✔ Compiled).
+- **Release Tag**: `v2.9.61-artemis-integration-live-execution`
+
+
+## Phase 76: Autonomous Multimodal ARTEMIS Test Execution & Telemetry Verification (`ART-04`, `ART-05`) 🤖✨📱
+- **Target Specifications**: User Request ("install this github repo http://github.com/google/artemis and run the app in it"), [`Documentation/PHASE76_ARTEMIS_EXECUTION_REPORT.md`](file:///C:/Project/Couple_fit/CoupleFit/Documentation/PHASE76_ARTEMIS_EXECUTION_REPORT.md), [`Documentation/Fixinglist.md`](file:///C:/Project/Couple_fit/CoupleFit/Documentation/Fixinglist.md) §99
+- **Status**: Completed & Verified
+- **Key Deliverables**:
+  1. **Multimodal LLM Failover & Model Topology Optimization (`ART-04`)**:
+     - Diagnosed upstream default `gemini-3.8-flash` returning repeated `503 UNAVAILABLE` errors on Google Gemini API endpoints during high server load.
+     - Live-tested candidate models and identified `gemini-3.5-flash` and `gemini-3.5-flash-lite` as having zero latency spikes and 100% immediate availability.
+     - Reconfigured `C:\Project\artemis\config\artemis.jsonc` default model and flagship preset to `gemini-3.5-flash` with `gemini-3.5-flash-lite` fallback.
+     - Verified system health via `uv run artemis doctor` reporting `Status: Ready (optional gaps)`.
+  2. **Artemis Daemon Scheduler Activation (`ART-05`)**:
+     - Started Artemis daemon scheduler on port 8000 (`http://127.0.0.1:8000`), enabling unified queueing, session telemetry streaming, and the Angular Showcase web console.
+  3. **Autonomous End-to-End Closed-Loop Test Execution (`ART-06`)**:
+     - Executed autonomous task: `uv run artemis run "Open CoupleFit, inspect the Today dashboard, verify steps display and partner sync state" --profile flash --device-serial emulator-5554 --locked-app com.couplefit --without-video-recording-tools`.
+     - Attached to live Android emulator `emulator-5554` running `com.couplefit`.
+     - Multi-turn perception via UIAutomator2 and Gemini 3.5 Flash observed and validated:
+       * Screen: Today's Pulse dashboard
+       * Date: Tuesday, November 17
+       * Partner Sync State: *"You & AkashDeep Sahu are in sync • Updated 1:36 AM"*
+       * User Steps (TaleOrbit): 0 steps
+       * Partner Steps (AkashDeep Sahu): 3,273 steps
+       * Diagnostic Banner: *"Battery optimization may delay step updates when the app is closed."*
+     - Autonomous agent reported completion: `completed` (Exit code 0).
+     - Execution trace persisted at `C:\Project\artemis\traces\web_1794860535_31e573ee_PASS_2026-11-17T01-52-24`.
+- **Release Tag**: `v2.9.62-artemis-autonomous-run-verified`
+
+## Phase 79: Alpha — Veri Redesign, Measured Motion & Spark Backend Audit (`BE-01`…`BE-18`, `MOT-01`, `VERI-01`) 🧭
+- **Target Specifications**: User request (Veri Behance design, rename to "alpha", haptics and motion via reanimate, connect and audit the backend), [`PHASE79_ALPHA_VERI_BACKEND_AUDIT.md`](PHASE79_ALPHA_VERI_BACKEND_AUDIT.md), [`Fixinglist.md`](Fixinglist.md) §102
+- **Status**: Implemented & verified; Firestore rules and indexes deployed to `couplefit-6053a` on 2026-11-19
+- **Key Deliverables**:
+  1. Veri visual system across auth, Today, nav dock; new `VeriLiveHero` and `VeriNoticeCard`; Alpha branding and themed icon.
+  2. Motion measured from the Veri reels (reanimate record → spec → fit) and applied through `VeriMotion`.
+  3. Backend audit: 18 findings; Spark-safe in-app pairing/unlink/deletion protocol enforced by transaction-aware rules; in-app challenge scoring and nudge delivery; Cloud Functions hardened for a future Blaze deploy.
+- **Release Tag**: `v3.0.0-alpha-veri`
+
+## Phase 80: Veri Parity Pass — Dials Removed, Website Live Graph, Full-Screen Metrics (`DIAL-01`, `PAR-01`, `PAR-02`, `WEB-01`, `FS-01`, `UX-01`) 📈
+- **Target Specifications**: Owner request ("remove the semicircle dial, make the frontend exact same"; "add the animated graph in the veri app website in the homepage, full view screen when i tap on any metrics with the graph of me and my partner, use animation"), [`PHASE79_ALPHA_VERI_BACKEND_AUDIT.md`](PHASE79_ALPHA_VERI_BACKEND_AUDIT.md) §6, [`Fixinglist.md`](Fixinglist.md) §103
+- **Status**: Implemented & verified on emulator
+- **Release Tag**: `v3.1.0-alpha-veri-parity`
+
+## Phase 81: QR, Link & NFC Tap Partner Pairing (`PAIR-QR-01`, `PAIR-NFC-01`, `PAIR-FX-01`, `TEST-DATE-01`) 🤝📲
+- **Target Specifications**: Owner request ("pairing is code-only today"; add QR scan, share, gallery upload and NFC tap; torch blink and feedback animation on success and failure), [`PLAN_PHASE_81_QR_NFC_PAIRING.md`](PLAN_PHASE_81_QR_NFC_PAIRING.md), [`Fixinglist.md`](Fixinglist.md) §105
+- **Status**: Implemented; unit + instrumented verified; hardware NFC pending
+- **Key Deliverables**:
+  1. QR: invite card Code / QR toggle, share QR (PNG + link), Google Code Scanner, gallery upload with bounded ZXing decode; one strict parser (`InviteCodes.parse`) for every entry path.
+  2. NFC tap: HCE `PairingApduService` (served only while the invite screen is open, device unlock required) and the joiner's `TapToPairScreen` in reader mode.
+  3. Feedback: torch pulse on NFC pairings only, after Firestore confirms; jade success reveal and red failure flash; Veri `NfcDial` built on the shared `drawSensorDial`.
+- **Release Tag**: pending commit
+
+## Phase 82: Bug Hunter — Data & Pairing Correctness Fixes (`PAIR-BH-01`…`PAIR-BH-05`, `SHARE-BH-01`, `STEP-BH-01`) 🐞🔗
+- **Target Specifications**: Bug Hunter v3.2.1 scan of `app/src/main` (2026-11-24: 119/119 files, 33 Referee-confirmed bugs), [`PLAN_PHASE_82_BUGHUNTER_DATA_PAIRING_FIXES.md`](PLAN_PHASE_82_BUGHUNTER_DATA_PAIRING_FIXES.md), [`Fixinglist.md`](Fixinglist.md) PAIR-BH / SHARE-BH / STEP-BH rows
+- **Status**: Implemented and unit-tested (2026-11-25), not committed. `testDebugUnitTest` 220/220 green, `compileDebugAndroidTestKotlin` green. The Bug Hunter re-scan is still pending. `couplefit://` scheme kept (the confirm tap closes CWE-939).
+- **Review hardening (beyond the plan)**: Kotlin, security, a11y and code reviews found issues in the first pass, all fixed:
+  - Sharing toggles: the Settings switches (`updateShareX`) now revoke. The first pass wired the revoke into uncalled `setShareX` duplicates, which are deleted. The revoke runs `NonCancellable`, matches own docs by the `{uid}_` doc-id prefix (not the `userId` field), then forces an upload of today.
+  - Reboot detection uses `Settings.Global.BOOT_COUNT` (plus the counter-below-baseline fallback). After a reboot the baseline is 0, so steps since boot count. The day total never decreases, and the compute is `@Synchronized`.
+  - Pairing: pasted, QR-scanned or edited deep-link codes also need the confirm tap. Link, unlink and navigation clear `enteredCode` and the confirm flag. A failed code is not auto-retried. `completeLink` without a session no longer fabricates a `user_me` link. Unlink also clears `cached_partner_name` and `cached_partner_birthday`.
+  - EnterCode screen: one confirm button whose label is "Pair with code N" (WCAG 2.5.3), a polite live-region notice, an assertive live region on `PairingErrorCard`, and `filterTouchesWhenObscured` against tapjacking.
+- **Device check, emulator-5554 / `alpha_api35`, signed-out user (2026-11-25)**: evidence is in `logs/phase82/` (screenshots plus `uiautomator` hierarchy dumps).
+  - `adb shell am start -d couplefit://invite/123456` lands on EnterCode with the code filled in and the "Pair with code 123456" button. Nothing redeems (`01_deeplink.png`/`.xml`).
+  - The confirm node is clickable, `[63,1375][1017,1522]` (56dp). Its name is the visible label, with no overriding description.
+  - Rotating to landscape and back keeps EnterCode and the pending code, with no replay and no failure overlay (`02_rotated.png`, `03_rotated_back.png`).
+  - The device run found that a confirm tap while signed out did nothing visible (`04_after_confirm.png`). Fixed: `confirmDeepLinkCode` now goes to SignIn and keeps the confirmed code, and the session collector redeems it once after sign-in (`05_confirm_signed_out.png`, new test `confirmWhileSignedOut_goesToSignIn_thenRedeemsOnceAfterSignIn`, 221/221 green).
+  - Not device-checked: these need a signed-in or two-account setup, or a real reboot.
+    - unlink, then cold start
+    - unlink, then a fresh invite
+    - redeem once after sign-in
+    - HR revoke removing `avgHr` in Firestore
+    - steps unchanged after a reboot
+- **Known gaps (not done here)**:
+  - The partner's device keeps revoked values for past days in Room until it re-syncs; it only refreshes today and yesterday.
+  - A failed revoke is logged but not retried.
+  - The ex-partner's local Room data is not purged on unlink.
+  - NFC tap-to-pair redeems without a confirm step (by design: physical proximity).
+- **Key Deliverables**:
+  1. Wave A, pairing state (sequential, shared files): unlink clears the cache, no re-link to the ex-partner, one redeem per code, deep links need explicit confirm, rotation does not replay links.
+  2. Wave B, data: sharing revoke deletes already-shared fields; a same-day reboot never lowers today's steps (Bug Hunter safe-autofix canary).
+  3. Verification: `testDebugUnitTest` + `compileDebugAndroidTestKotlin` green, ARTEMIS device evidence per scenario, and a Bug Hunter re-scan of the touched files.
+- **Deferred**: the other 26 confirmed findings (collector leaks, misleading UI copy, widget staleness) go to a later phase.
+- **Release Tag**: pending
+
+## Phase 83: Aera / Hydroflask Liquid-Glass Kit (`GLASS-01`…`GLASS-05`, `DETAIL-CRASH-01`) 🫧
+- **Target Specifications**: Dribbble "Aera" and "Hydroflask" (RonDesignLab) patterns, rebuilt natively in Compose with the Veri palette; [`Fixinglist.md`](Fixinglist.md) section 106
+- **Status**: Implemented and verified on emulator-5554 (2026-11-26); not committed. `testDebugUnitTest` 224/224, `compileDebugAndroidTestKotlin` green.
+- **Key Deliverables**: `ui/veri/VeriGlass.kt` (painted `veriGlass`, `glassBubble`, `ParticleCluster`, `GlassSlidePill`, `GlassCompareCard`); glass squircle pulse tiles with a halftone orb; glass hero chips and day chips; a glass knob on the metric graph; the "Couple pace" compare card with slide-to-cheer on Today; and a fix for a pre-existing metric-detail crash (negative corner radius from spring overshoot).
+- **Not in scope**: there is no hydration or glucose data in the app, so the Hydroflask water stepper and quick-log presets and the Aera context bubble row for meal timing were not added. The backdrop-refraction engine stays unwired (painted glass instead).
+- **Release Tag**: pending
+- **Follow-up (2026-11-26, `GLASS-06`)**: real liquid glass per the liquidglassdesign.com token recipe. Glass inside the "Couple pace" card samples the card's aura with saturate ×1.6, an 8dp blur and the AGSL lens with dispersion (API 33+), with the painted edge ring and specular on top. The painted fallback is used elsewhere. The lens shader is compiled once per node (`AGSL-01` fixed for this path). Emulator GPU p50 is about +3–4 ms. 224/224 tests.
+- **Follow-up (2026-11-26, `BLUR-01`…`BLUR-04`)**: blur animation audit. Reveal blur is now sized to the element (12% of height, 4–16dp), fully clears by 70% of the reveal so nothing is opaque-but-smeared, runs in the draw layer (no per-frame recomposition) with Decal edges, and `NumberPopIn` shares the same rule. Glass frost scales with size (3–8dp). 227/227 tests; on-device recordings checked.

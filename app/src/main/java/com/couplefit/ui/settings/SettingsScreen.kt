@@ -53,12 +53,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.couplefit.ui.components.AnimatedArrowBackIcon
+import com.couplefit.ui.components.AppleSwitch
 import com.couplefit.ui.components.AnimatedCheckIcon
 import com.couplefit.ui.components.AnimatedChevronRightIcon
 import com.couplefit.ui.healthconnect.HealthConnectViewModel
 import com.couplefit.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.couplefit.ui.veri.veriHaptic
 
 /**
  * 4 Re-architected Settings Hubs per INFORMATION_ARCHITECTURE.md §3 & IA-03.
@@ -185,12 +187,12 @@ fun SettingsScreen(
                             exit = fadeOut(tween(150))
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(percent = 50),
                                 color = SystemGreen.copy(alpha = 0.2f),
                                 border = BorderStroke(1.dp, SystemGreen.copy(alpha = 0.5f))
                             ) {
                                 Text(
-                                    "Saved ✓",
+                                    "Saved",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = SystemGreen,
@@ -201,7 +203,7 @@ fun SettingsScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = veriHaptic(onNavigateBack)) {
                         AnimatedArrowBackIcon(
                             modifier = Modifier.size(22.dp),
                             tint = MaterialTheme.colorScheme.onSurface,
@@ -424,7 +426,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = {
+                    onClick = veriHaptic {
                         showUnlinkPartnerDialog = false
                         val text = unlinkConfirmationText
                         unlinkConfirmationText = ""
@@ -445,7 +447,7 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = {
+                    onClick = veriHaptic {
                         showUnlinkPartnerDialog = false
                         unlinkConfirmationText = ""
                     }
@@ -461,11 +463,11 @@ fun SettingsScreen(
         AlertDialog(
             modifier = Modifier.dialogMeasure(),
             onDismissRequest = { showSignOutDialog = false },
-            title = { Text("Sign Out of CoupleFit") },
+            title = { Text("Sign Out of Alpha") },
             text = { Text("Are you sure you want to sign out? Your local health telemetry will remain stored on this device.") },
             confirmButton = {
                 Button(
-                    onClick = {
+                    onClick = veriHaptic {
                         showSignOutDialog = false
                         authViewModel.signOut()
                         onNavigateBack()
@@ -475,7 +477,7 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSignOutDialog = false }) {
+                TextButton(onClick = veriHaptic { showSignOutDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -491,7 +493,7 @@ fun SettingsScreen(
             text = { Text("This will permanently purge your health aggregates, cloud connection, and couple streaks from Firestore. This action cannot be reversed.") },
             confirmButton = {
                 Button(
-                    onClick = {
+                    onClick = veriHaptic {
                         showDeleteAccountDialog = false
                         authViewModel.deleteUserData {
                             onNavigateBack()
@@ -503,7 +505,7 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteAccountDialog = false }) {
+                TextButton(onClick = veriHaptic { showDeleteAccountDialog = false }) {
                     Text("Cancel")
                 }
             }
@@ -534,10 +536,10 @@ fun SettingsScreen(
                 Text("Samsung Bridge Active", fontWeight = FontWeight.Bold)
             },
             text = {
-                Text("Samsung Health and Health Connect telemetry are bridged with CoupleFit.")
+                Text("Samsung Health and Health Connect telemetry are bridged with Alpha.")
             },
             confirmButton = {
-                Button(onClick = { showSamsungBridgeDialog = false }) {
+                Button(onClick = veriHaptic { showSamsungBridgeDialog = false }) {
                     Text("Done")
                 }
             }
@@ -560,7 +562,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showLicensesDialog = false }) {
+                TextButton(onClick = veriHaptic { showLicensesDialog = false }) {
                     Text("Close")
                 }
             }
@@ -653,7 +655,7 @@ internal fun PartnershipHubContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
             Text(
-                "USER PROFILE & AVATAR",
+                "User profile & avatar",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -720,7 +722,7 @@ internal fun PartnershipHubContent(
 
                 Column {
                     Text(
-                        authUiState.userSession?.displayName?.ifBlank { "CoupleFit User" } ?: "CoupleFit User",
+                        authUiState.userSession?.displayName?.ifBlank { "Alpha User" } ?: "Alpha User",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -730,7 +732,7 @@ internal fun PartnershipHubContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = if (!effectivePhotoUrl.isNullOrBlank()) "Tap avatar to change photo 📷" else "Tap avatar to add photo 📷",
+                        text = if (!effectivePhotoUrl.isNullOrBlank()) "Tap avatar to change photo" else "Tap avatar to add photo",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 2.dp)
@@ -753,7 +755,7 @@ internal fun PartnershipHubContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
             Text(
-                "PARTNER CONNECTION",
+                "Partner connection",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -776,11 +778,11 @@ internal fun PartnershipHubContent(
                     )
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(percent = 50),
                     color = (if (isPartnerLinked) SystemGreen else SystemOrange).copy(alpha = 0.2f)
                 ) {
                     Text(
-                        if (isPartnerLinked) "Active 🟢" else "Pending 🟡",
+                        if (isPartnerLinked) "Active" else "Pending",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isPartnerLinked) SystemGreen else SystemOrange,
@@ -815,7 +817,7 @@ internal fun PartnershipHubContent(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                    TextButton(onClick = {
+                    TextButton(onClick = veriHaptic {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("Couple ID", currentCoupleId))
                     }) {
@@ -826,13 +828,13 @@ internal fun PartnershipHubContent(
 
             Spacer(modifier = Modifier.height(4.dp))
             Button(
-                onClick = { showPairDialog = true },
+                onClick = veriHaptic { showPairDialog = true },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(percent = 50)
             ) {
                 Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(if (isPartnerLinked) "Re-link / Switch Partner" else "Pair With Partner (Code or ID)")
+                Text(if (isPartnerLinked) "Re-link / Switch Partner" else "Pair with partner")
             }
 
             if (showPairDialog) {
@@ -842,22 +844,25 @@ internal fun PartnershipHubContent(
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                "Enter your partner's 6-digit invite code or Couple ID (cpl_...):",
+                                "Enter the 6-digit invite code from your partner's phone:",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             OutlinedTextField(
                                 value = pairCodeInput,
-                                onValueChange = { pairCodeInput = it.trim() },
-                                label = { Text("Code or Couple ID") },
+                                onValueChange = { pairCodeInput = it.filter(Char::isDigit).take(6) },
+                                label = { Text("Invite code") },
                                 singleLine = true,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
                     },
                     confirmButton = {
                         Button(
-                            onClick = {
-                                if (pairCodeInput.isNotBlank()) {
+                            onClick = veriHaptic {
+                                if (pairCodeInput.length == 6) {
                                     onConnectPartner(pairCodeInput)
                                     showPairDialog = false
                                 }
@@ -867,7 +872,7 @@ internal fun PartnershipHubContent(
                         }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showPairDialog = false }) {
+                        TextButton(onClick = veriHaptic { showPairDialog = false }) {
                             Text("Cancel")
                         }
                     }
@@ -876,9 +881,9 @@ internal fun PartnershipHubContent(
 
             Spacer(modifier = Modifier.height(4.dp))
             OutlinedButton(
-                onClick = onSignOutClicked,
+                onClick = veriHaptic(onSignOutClicked),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(percent = 50)
             ) {
                 Icon(Icons.Default.ExitToApp, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(8.dp))
@@ -887,38 +892,40 @@ internal fun PartnershipHubContent(
         }
     }
 
-    // Danger Zone
+    // Danger Zone: a Veri plate like every other card; red stays on the dot and the action.
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(AppSpacing.md),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, com.couplefit.ui.theme.VeriPalette.Hairline)
     ) {
         Column(
             modifier = Modifier.padding(AppSpacing.md),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
-            Text(
-                "DANGER ZONE",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.error
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error))
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    "Danger zone",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text(
                 "Disconnecting unlinks your accounts and halts all shared metrics.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Button(
-                onClick = onUnlinkClicked,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+            OutlinedButton(
+                onClick = veriHaptic(onUnlinkClicked),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(percent = 50)
             ) {
-                Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                val unlinkLabel = if (partnerName.isNotBlank() && partnerName != "Partner") "Unlink $partnerName (2-Step Verification)" else "Unlink Partner (2-Step Verification)"
-                Text(unlinkLabel, fontWeight = FontWeight.Bold)
+                val unlinkLabel = if (partnerName.isNotBlank() && partnerName != "Partner") "Unlink $partnerName" else "Unlink partner"
+                Text(unlinkLabel)
             }
         }
     }
@@ -959,7 +966,7 @@ internal fun HealthSyncHubContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
             Text(
-                "CORE INGESTION PROVIDER",
+                "Core ingestion provider",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -982,11 +989,11 @@ internal fun HealthSyncHubContent(
                     )
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(percent = 50),
                     color = (if (hasPermissions) SystemGreen else SystemOrange).copy(alpha = 0.2f)
                 ) {
                     Text(
-                        if (hasPermissions) "Connected ✓" else "Action Required",
+                        if (hasPermissions) "Connected" else "Action Required",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (hasPermissions) SystemGreen else SystemOrange,
@@ -996,12 +1003,12 @@ internal fun HealthSyncHubContent(
             }
 
             OutlinedButton(
-                onClick = {
+                onClick = veriHaptic {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onManagePermissions()
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(percent = 50)
             ) {
                 Text("Manage Health Permissions (10 Metrics)")
             }
@@ -1009,12 +1016,12 @@ internal fun HealthSyncHubContent(
             val detectedFeeder = remember { com.couplefit.util.HealthSyncIntentHelper.detectInstalledFeederAppName(context) }
             if (detectedFeeder != null) {
                 OutlinedButton(
-                    onClick = {
+                    onClick = veriHaptic {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         com.couplefit.util.HealthSyncIntentHelper.openPrimaryFeederApp(context)
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(percent = 50)
                 ) {
                     Text("Open $detectedFeeder (Sync Steps to Health Connect)")
                 }
@@ -1041,7 +1048,7 @@ internal fun HealthSyncHubContent(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
-                    onClick = {
+                    onClick = veriHaptic {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         try {
                             val intent = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
@@ -1059,9 +1066,9 @@ internal fun HealthSyncHubContent(
                         containerColor = if (isIgnoringBattery) SystemGreen.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primaryContainer,
                         contentColor = if (isIgnoringBattery) SystemGreen else MaterialTheme.colorScheme.onPrimaryContainer
                     ),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(percent = 50)
                 ) {
-                    Text(if (isIgnoringBattery) "Granted ✓" else "Request", fontSize = 12.sp)
+                    Text(if (isIgnoringBattery) "Granted" else "Request", fontSize = 12.sp)
                 }
             }
         }
@@ -1080,7 +1087,7 @@ internal fun HealthSyncHubContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
             Text(
-                "WEARABLE BRIDGES & SCHEDULE",
+                "Wearable bridges & schedule",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1131,7 +1138,7 @@ internal fun HealthSyncHubContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)
         ) {
             Text(
-                "GRANULAR PARTNER METRIC SHARING",
+                "Granular partner metric sharing",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1205,14 +1212,14 @@ internal fun ExperienceHubContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)
         ) {
             Text(
-                "APPEARANCE & MOTION",
+                "Appearance & motion",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             SettingsSwitchRow(
                 title = "Dark Theme",
-                subtitle = "OLED Obsidian high-contrast palette",
+                subtitle = "Veri charcoal canvas",
                 checked = isDarkTheme,
                 onCheckedChangeWithOrigin = onToggleDarkThemeWithOrigin,
                 onCheckedChange = onToggleDarkTheme
@@ -1222,28 +1229,6 @@ internal fun ExperienceHubContent(
                 subtitle = "Disable intensive spring sweeps and continuous pulses",
                 checked = reduceMotion,
                 onCheckedChange = onToggleReduceMotion
-            )
-            val isLiquidGlassSupported = remember { android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S }
-            SettingsSwitchRow(
-                title = "Liquid Glass Navigation Bar",
-                subtitle = if (isLiquidGlassSupported) {
-                    "Frosted glass effect on the floating bottom navigation bar"
-                } else {
-                    "Requires Android 12 or later"
-                },
-                checked = liquidGlassEnabled,
-                onCheckedChange = { if (isLiquidGlassSupported) onToggleLiquidGlass(it) },
-                enabled = isLiquidGlassSupported
-            )
-            SettingsSwitchRow(
-                title = "Expo Mesh Gradient Background",
-                subtitle = if (meshGradientEnabled) {
-                    "Fluid living mesh gradient canvas (expo-mesh-gradient)"
-                } else {
-                    "Ambient video wallpaper"
-                },
-                checked = meshGradientEnabled,
-                onCheckedChange = onToggleMeshGradient
             )
         }
     }
@@ -1261,7 +1246,7 @@ internal fun ExperienceHubContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)
         ) {
             Text(
-                "NOTIFICATIONS & ALERTS",
+                "Notifications & alerts",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1306,7 +1291,7 @@ internal fun ExperienceHubContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)
         ) {
             Text(
-                "MEASUREMENT SYSTEM",
+                "Measurement system",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1342,7 +1327,7 @@ internal fun PrivacyHubContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
             Text(
-                "DATA RIGHTS & TRANSPARENCY",
+                "Data rights & transparency",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1354,7 +1339,7 @@ internal fun PrivacyHubContent(
             Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
             SettingsSwitchRow(
                 title = "Biometric App Lock",
-                subtitle = "Require fingerprint/face to open CoupleFit",
+                subtitle = "Require fingerprint/face to open Alpha",
                 checked = biometricLock,
                 onCheckedChange = onToggleBiometricLock
             )
@@ -1377,10 +1362,10 @@ internal fun PrivacyHubContent(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
             Text(
-                "PERMANENT ACCOUNT PURGE",
+                "Permanent account purge",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.error
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 "Erase your account, local Room database, and all cloud telemetry.",
@@ -1388,10 +1373,10 @@ internal fun PrivacyHubContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Button(
-                onClick = onDeleteAccountClicked,
+                onClick = veriHaptic(onDeleteAccountClicked),
                 colors = ButtonDefaults.buttonColors(containerColor = SystemRed),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(percent = 50)
             ) {
                 Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1417,13 +1402,13 @@ internal fun AboutAndSupportFooter(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                "ABOUT & SUPPORT",
+                "About & support",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "CoupleFit v2.2.0 • Build 20261027",
+                "Alpha v${com.couplefit.BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -1479,7 +1464,7 @@ fun SettingsSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                CoupleFitHaptics.performClick(null, haptic)
                 if (onCheckedChangeWithOrigin != null) {
                     onCheckedChangeWithOrigin(!checked, switchOrigin)
                 } else {
@@ -1505,7 +1490,7 @@ fun SettingsSwitchRow(
             }
         }
         Spacer(modifier = Modifier.width(8.dp))
-        Switch(
+        AppleSwitch(
             checked = checked,
             enabled = enabled,
             onCheckedChange = { newValue ->
@@ -1515,11 +1500,8 @@ fun SettingsSwitchRow(
                     onCheckedChange(newValue)
                 }
             },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = SystemGreen,
-                uncheckedTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
-            ),
+            onColor = VeriPalette.Jade,
+            offColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
             modifier = Modifier.onGloballyPositioned { coordinates ->
                 val bounds = coordinates.boundsInWindow()
                 switchOrigin = Offset(bounds.center.x, bounds.center.y)
@@ -1537,8 +1519,8 @@ fun SettingsClickableRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .iosClickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {

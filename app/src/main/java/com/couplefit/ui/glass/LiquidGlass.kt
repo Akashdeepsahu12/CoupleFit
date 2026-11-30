@@ -16,7 +16,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.couplefit.ui.theme.iosGlass
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -26,6 +29,8 @@ import androidx.compose.ui.unit.dp
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 val LocalRefractionBackdrop: ProvidableCompositionLocal<Backdrop?> get() = LocalAppBackdrop
+/** Records only the ambient background, so in-content cards can refract it without sampling themselves. */
+val LocalBackgroundBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 val LocalGlassContainerActive = compositionLocalOf { false }
 val LocalGlassContainerSpacing = compositionLocalOf { 0.dp }
@@ -175,6 +180,15 @@ fun Modifier.refractiveLens(
         )
         .border(borderWidth, borderColor, shape)
 }
+
+/** Metric cards now sit on the flat Veri plate; the refraction pipeline is no longer part of the look. */
+@Composable
+fun Modifier.liquidGlassCard(
+    shape: CornerBasedShape,
+    blurRadius: Dp = 12.dp,
+    bevelWidth: Dp = 20.dp,
+    refractionAmount: Dp = 16.dp
+): Modifier = iosGlass(shape = shape)
 
 /**
  * Exact BitChord Liquid Glass modifier (from liquideffect.md & refraction.md).
